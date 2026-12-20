@@ -1,0 +1,31 @@
+# Supabase CLI project config (local development). See https://supabase.com/docs/guides/cli/config
+project_id = "biryani-shiz-os"
+
+[api]
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:5173"
+enable_signup = true             # required for anonymous customer sessions
+enable_anonymous_sign_ins = true # customer device sessions (no SMS OTP)
+
+[auth.email]
+enable_signup = false            # no public staff sign-up; the owner invites staff (admin-create-staff)
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[functions.payment-webhook]
+verify_jwt = false # provider calls it; the HMAC signature is verified in code
+
+[functions.push-worker]
+verify_jwt = false # protected by x-worker-secret

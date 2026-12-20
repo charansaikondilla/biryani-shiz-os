@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { api, requestId } from '../../data'
+import type { FloorTable, Order } from '../../data/types'
+import { can } from '../../domain/permissions'
+import { Banners, TopBar, useAuth } from '../../app/shell'
+import { LiveState, Modal, Money, Status, fmtTime, useAction, useLive, useNow } from '../../components/ui'
+import { useMenu } from '../customer/CustomerPages'
+import { CartSummary, MenuPicker, cartCount, cartLines, type Cart } from '../menu/MenuPicker'
+import { minutesSince } from '../../domain/time'
+
+export function FloorGrid({ tables, selected, onSelect, mineOnly, staffId }: { tables: FloorTable[]; selected?: string | null; onSelect: (t: FloorTable) => void; mineOnly?: boolean; staffId?: string }) {
+  const shown = tables.filter((t) => t.active || t.session).filter((t) => !mineOnly || !staffId || t.assignedWaiterId === staffId || t.session)
+  const zones = [...new Set(shown.map((t) => t.zone))]
+  return (
+    <div className="stack lg">
+      {zones.map((z) => (
+        <section key={z} className="stack">
+          <h3 className="muted small" style={{ textTransform: 'uppercase', letterSpacing: '.08em' }}>{z}</h3>
+          <div className="grid cols-4">
+            {shown.filter((t) => t.zone === z).map((t) => (
+              <button key={t.id} className={`table-tile ${t.state} ${selected === t.id ? 'selected' : ''}`} onClick={() => onSelect(t)} aria-label={`Table ${t.label}, ${t.state}`}>
+                <div className="row between nw"><span className="label">{t.label}</span><Status s={t.state} /></div>
+                <span className="tiny muted">{t.capacity} seats{t.session ? ` · since ${fmtTime(t.session.openedAt)}` : ''}</span>
+                {t.pendingTotalPaise > 0 && <span className="small gold">Due <Money p={t.pendingTotalPaise} /></span>}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      <div className="row tiny muted">{['available', 'occupied', 'preparing', 'ready', 'billing', 'cleaning'].map((s) => <span key={s} className="row nw" style={{ gap: '.3rem' }}><Status s={s} /></span>)}</div>
+    </div>
+  )
+}
+
+export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () => void }) {
+  const { staff } = useAuth()
+  const { busy, run } = useAction()
+  const [ordering, setOrdering] = useState(false)
+  const orders = useLive(() => api.listOrders({}).then((os) => os.filter((o) => table.session && o.sessionId === table.session.id)), [table.session?.id], 10000)
+  const now = useNow(30000)
+
+  if (!table.session) {
+    return (
+      <Modal title={`Table ${table.label}`} onClose={onClose}>
+        <div className="stack">
+          <p className="muted">{table.zone} · {table.capacity} seats · <Status s={table.state} /></p>
+          {table.state === 'cleaning' && <button className="btn-lg" disabled={busy} onClick={() => run(() => api.markTableClean(table.id), 'Table marked clean').then(onClose)}>Mark cleaned</button>}
+          {table.active && <button className="btn-gold btn-lg" disabled={busy} onClick={() => run(() => api.openTable(table.id, requestId()), `Table ${table.label} opened`).then(onClose)}>Open table</button>}
+          {!table.active && <p className="alert warn">Inactive table — the owner can reactivate it.</p>}
+        </div>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal title={`Table ${table.label}`} onClose={onClose} wide>
+      {ordering ? <OrderPad sessionId={table.session.id} onDone={() => { setOrdering(false); orders.reload() }} /> : (
+        <div className="stack">
+          <div className="row between"><span className="muted small">Opened {fmtTime(table.session.openedAt)} by {table.session.openedBy} · {minutesSince(table.session.openedAt, now)} min</span><Status s={table.state} /></div>
+          <LiveState live={orders} isEmpty={(d) => d.length === 0} empty={<div className="empty">No orders yet for this table.</div>}>
+            {(os) => <div className="stack">{os.map((o) => <OrderCard key={o.id} o={o} onChange={orders.reload} />)}</div>}
+          </LiveState>
+          <div className="row">
+            {can(staff?.role, 'order.create') && <button className="btn-gold btn-lg grow" onClick={() => setOrdering(true)}>+ Add items</button>}
+            {can(staff?.role, 'table.close') && <button className="btn-lg" disabled={busy} onClick={() => run(() => api.closeTableSession(table.session!.id), 'Table closed — mark it clean when ready').then((r) => r !== undefined && onClose())}>Close table</button>}
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+export function OrderCard({ o, onChange, compact }: { o: Order; onChange: () => void; compact?: boolean }) {
+  const { staff } = useAuth()
+  const { busy, run } = useAction()
+  const [cancelling, setCancelling] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const role = staff?.role
+  return (
+    <div className="card tight stack" style={{ gap: '.4rem' }}>
+      <div className="row between">
+        <span><b className="gold">#{o.token}</b> · {o.source.replace('_', ' ')}{o.tableLabel ? ` · ${o.tableLabel}` : ''}{o.customerName ? ` · ${o.customerName}` : ''}</span>
+        <span className="row nw"><span className="tiny muted">{fmtTime(o.createdAt)}</span><Status s={o.status} /></span>
+      </div>
+      {!compact && o.items.map((i) => (
+        <div key={i.id} className="row between small nw" style={{ textDecoration: i.cancelled ? 'line-through' : undefined, opacity: i.cancelled ? 0.6 : 1 }}>
+          <span>{i.qty} × {i.name}{i.note ? <em className="muted"> — {i.note}</em> : null}</span>
+          <span className="row nw"><Money p={i.qty * i.unitPricePaise} />{!i.cancelled && !o.invoiceId && can(role, 'order.cancel_item') && !['closed', 'cancelled'].includes(o.status) && <button className="btn-sm btn-ghost" aria-label={`Cancel ${i.name}`} onClick={() => setCancelling(i.id)}>✕</button>}</span>
+        </div>
+      ))}
+      {cancelling && (
+        <div className="row nw">
+          <input placeholder="Reason (required, audited)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button className="btn-danger btn-sm" disabled={busy || !reason.trim()} onClick={() => run(() => api.cancelOrderItem(o.id, cancelling, reason), 'Item cancelled — kitchen notified').then(() => { setCancelling(null); setReason(''); onChange() })}>Cancel item</button>
+          <button className="btn-sm" onClick={() => setCancelling(null)}>Keep</button>
+        </div>
+      )}
+      <div className="row">
+        {o.status === 'submitted' && !o.prepaid && can(role, 'order.accept') && <button className="btn-gold btn-sm" disabled={busy} onClick={() => run(() => api.acceptOrder(o.id, o.version), `Token ${o.token} sent to kitchen`).then(onChange)}>Accept & send KOT</button>}
+        {o.status === 'ready' && o.source === 'dine_in' && can(role, 'order.serve') && <button className="btn-ok btn-sm" disabled={busy} onClick={() => run(() => api.setOrderStatus(o.id, 'served', o.version), 'Marked served').then(onChange)}>Mark served</button>}
+        {o.status === 'ready' && o.source !== 'dine_in' && can(role, 'order.collect') && <button className="btn-ok btn-sm" disabled={busy} onClick={() => run(() => api.setOrderStatus(o.id, 'collected', o.version), 'Marked collected').then(onChange)}>Mark collected</button>}
+        {!o.invoiceId && ['accepted', 'preparing', 'ready', 'served', 'collected'].includes(o.status) && can(role, 'invoice.finalize') && (
+          <button className="btn-sm" disabled={busy} onClick={() => run(() => api.finalizeInvoice({ orderId: o.id, requestId: requestId() }), 'Bill generated').then(onChange)}>Generate bill (no member)</button>
+        )}
+        {!o.invoiceId && role === 'waiter' && ['served'].includes(o.status) && <span className="tiny muted">Guest ready to pay? Send them to the cashier with token #{o.token} (member discount is applied there).</span>}
+        {o.invoiceId && <span className="badge gold">Bill raised</span>}
+      </div>
+    </div>
+  )
+}
+
+export function OrderPad({ sessionId, source = 'dine_in', onDone }: { sessionId?: string; source?: 'dine_in' | 'takeaway'; onDone: () => void }) {
+  const menu = useMenu()
+  const [cart, setCart] = useState<Cart>({})
+  const [name, setName] = useState('')
+  const { busy, run } = useAction()
+  const send = () => run(async () => {
+    try {
+      return await api.submitStaffOrder({ sessionId, source, items: cartLines(cart), menuVersion: menu.data!.version, customerName: name || undefined, requestId: requestId() })
+    } catch (e) { await menu.reload(); throw e }
+  }, 'Order sent to kitchen').then((r) => { if (r) onDone() })
+  return (
+    <div className="grid pad-grid">
+      <LiveState live={menu}>{(m) => <MenuPicker menu={m} cart={cart} setCart={setCart} compact />}</LiveState>
+      <div className="card stack" style={{ position: 'sticky', top: 0 }}>
+        <h3>New items</h3>
+        {menu.data && <CartSummary menu={menu.data} cart={cart} setCart={setCart} />}
+        {source === 'takeaway' && <label className="field">Customer name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>}
+        <button className="btn-gold btn-lg" disabled={busy || cartCount(cart) === 0} onClick={send}>Send KOT</button>
+        <button className="btn-ghost" onClick={onDone}>Back</button>
+      </div>
+    </div>
+  )
+}
+
+export function WaiterPage() {
+  const { staff } = useAuth()
+  const floor = useLive(() => api.getFloor(), [], 10000)
+  const [sel, setSel] = useState<string | null>(null)
+  const [mine, setMine] = useState(true)
+  const table = floor.data?.find((t) => t.id === sel) ?? null
+  const ready = floor.data?.filter((t) => t.state === 'ready') ?? []
+  return (
+    <>
+      <Banners />
+      <TopBar title="Waiter" />
+      <main className="page stack lg">
+        <div className="row between">
+          <h1 style={{ margin: 0 }}>Floor</h1>
+          <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My tables</label>
+        </div>
+        {ready.length > 0 && <div className="alert ok">Food ready for: {ready.map((t) => t.label).join(', ')}</div>}
+        <LiveState live={floor}>{(ts) => <FloorGrid tables={ts} selected={sel} onSelect={(t) => setSel(t.id)} mineOnly={mine} staffId={staff?.id} />}</LiveState>
+        <IncomingDineIn onChange={floor.reload} />
+      </main>
+      {table && <TablePanel table={table} onClose={() => { setSel(null); floor.reload() }} />}
+    </>
+  )
+}
+
+function IncomingDineIn({ onChange }: { onChange: () => void }) {
+  const live = useLive(() => api.listOrders({ statuses: ['submitted'], sources: ['dine_in'] }), [], 8000)
+  if (!live.data?.length) return null
+  return (
+    <section className="stack">
+      <h2>Customer QR orders awaiting acceptance</h2>
+      {live.data.map((o) => <OrderCard key={o.id} o={o} onChange={() => { live.reload(); onChange() }} />)}
+    </section>
+  )
+}

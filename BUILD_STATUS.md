@@ -1,0 +1,37 @@
+# BUILD_STATUS — Biryani Shiz OS v6.0
+
+Last updated: 2026-12-20. This is an honest status: "done" means implemented **and** covered by an automated test
+listed below. Nothing here claims zero defects; hardware, payment-provider and device-push items need real-world testing.
+
+## Test evidence (automated, run with `npm test`)
+
+| Suite | What it proves | Result |
+|---|---|---|
+| `tests/domain.test.ts` (16) | Paise maths, half-up tax, exact discount allocation, PRD example 72700, rupee rounding, state machines, IST date/month boundary, stamp rules, month-end eligibility, rule versioning, phone validation, notification consent/quiet-hours/cap/staleness, backoff | ✅ pass |
+| `tests/demo-flow.test.ts` (6) | Full journey on the Demo engine: table → KOT → kitchen → serve → bill → split tender → settle → claim → recovery → refund reverses stamp; prepaid kiosk waits for verified payment; QR dine-in needs session + acceptance; tables admin; suspension | ✅ pass |
+| `tests/db.test.ts` (14) | **All 7 migrations + seed applied to real Postgres (PGlite)**, RPCs called as `anon` / `authenticated` / `service_role`: direct table access denied; owner MFA (AAL2) enforced; manager can't change prices; concurrent table open → one session; price snapshot survives price change; `PRICE_CHANGED`; idempotent replays and same-ID/different-body `CONFLICT`; KOT station routing + optimistic versions; exact invoice totals (80600 → 84600); single invoice per order; invoice immutability trigger; cash drawer required; over-allocation rejected; split tender; claim token single-use, staff can't claim, recovery revokes old device; member discount (34900 → 34800); same-day stamp limit; refund → compensating stamp entry; gateway webhook: amount mismatch, duplicate event, no regression; cost hidden from manager reports; suspension blocks next call; append-only audit/stamp ledger | ✅ pass |
+| `deno check` on Edge Functions | Type-check of payment-create, payment-webhook, push-worker, admin-create-staff | ✅ pass |
+| `npm run build`, `npm run typecheck`, `npm run lint` | Production bundle; TS strict; oxlint (warnings only, no errors) | ✅ pass |
+
+## Requirements implemented
+
+- Roles & permissions (owner, manager, waiter, order executive, cashier, kitchen) enforced **server-side** in every RPC; UI routes gated by role.
+- Menu: categories, items, price/cost (owner only), tax rate, station, allergens, availability, publish with version bump, price history, cart price re-confirmation.
+- Tables: add/rename/deactivate without deploy, stable opaque QR code, printable QR sticker, waiter assignment, one open session per table, cleaning state, close requires settled orders.
+- Orders: dine-in (staff or customer QR + staff acceptance), takeaway, pickup and kiosk (prepaid), daily tokens, incremental KOT revisions, item cancellation with reason → cancel KOT, kitchen board with timers/late highlight/reconnect reload, TV token board without personal data.
+- Billing: server-calculated paise totals, member discount, voucher redemption, per-line tax, round-off, fiscal-series numbering, immutable invoices, cash/card-terminal split tender, cash drawer open/close with variance, refunds by manager with loyalty compensation, durable print jobs with operator confirmation and COPY marking.
+- Membership: paid-bill claim QR (hash at rest, single use, 72h expiry, stripped from URL), name + phone without OTP, recovery code, member QR, stamps (1 per bill, 1 per IST day, minimum bill), month-end vouchers (unique per member/rule/month), inbox, marketing consent.
+- Notifications: outbox with dedupe keys, SKIP LOCKED leasing, consent + 11:30–19:00 IST window + 2/week cap + stale-reminder cancellation, retry with jittered backoff, dead-letter, FCM HTTP v1 sender, service worker.
+- Owner: dashboard (gross/net/tax/refunds/payment mix/top items/estimated food cost & margin/repeat members/voucher liability), staff management, reward rule versions (no retroactive changes), campaigns, audit log, MFA enrolment.
+
+## Not done / launch blockers (owner decisions or real-world verification required)
+
+1. **Payment gateway** — Razorpay Payment Links adapter written but **not sandbox-tested**; gateway choice unconfirmed. Until configured, online payment shows "pay at the counter" and nothing is marked paid.
+2. **Printer** — Android Capacitor Bluetooth ESC/POS plugin written (`android-bridge/`) but **not hardware-tested**; printer model unknown. Browser printing works today.
+3. **GST / invoice format** — 5% per-line tax and rupee rounding are placeholders pending accountant approval.
+4. **Push on real devices** — FCM web push needs Firebase project config and testing on Android Chrome and iPhone home-screen PWA.
+5. **Reward economics, same-day/split-bill policy, privacy retention, Ownly** — defaults implemented as configurable; owner sign-off pending.
+6. **Inventory / recipes / expenses / attendance** — tables and RLS exist (migration 007); screens not built yet (PRD marks them optional, step 19).
+7. **Multi-branch** — schema is branch-scoped; public endpoints currently use the default branch.
+8. **Offline POS** — offline menu cache and banner only; full offline billing is out of scope per PRD.
+9. **Load test, backup/restore drill, pilot** — require the production Supabase project.
