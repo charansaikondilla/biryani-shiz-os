@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api, demo } from '../data'
 import type { Role, StaffProfile } from '../data/types'
 import { ROLE_HOME, ROLE_LABEL } from '../domain/permissions'
-import { Denied, Loading, useOnline } from '../components/ui'
+import { ConfirmButton, Denied, Loading, useOnline } from '../components/ui'
+
+const IDLE_MINUTES: Record<Role, number> = { owner: 30, manager: 30, cashier: 30, waiter: 120, order_exec: 0, kitchen: 0 }
 
 interface AuthState { staff: StaffProfile | null; loading: boolean; refresh: () => Promise<void> }
 const AuthCtx = createContext<AuthState>({ staff: null, loading: true, refresh: async () => {} })
@@ -19,6 +21,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh()
     return api.subscribe(() => { refresh() })
   }, [])
+  // Shared terminals: sign staff out after inactivity. Kitchen and order-desk displays stay signed in.
+  useEffect(() => {
+    const minutes = staff ? IDLE_MINUTES[staff.role] : 0
+    if (!minutes) return
+    let last = Date.now()
+    const bump = () => { last = Date.now() }
+    const evs = ['pointerdown', 'keydown', 'touchstart']
+    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }))
+    const t = setInterval(async () => {
+      if (Date.now() - last > minutes * 60000) { await api.signOut(); setStaff(null) }
+    }, 30000)
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, bump)) }
+  }, [staff])
   return <AuthCtx.Provider value={{ staff, loading, refresh }}>{children}</AuthCtx.Provider>
 }
 
@@ -39,7 +54,7 @@ export function Banners() {
       {demo && (
         <div className="banner demo">
           <b>Demo mode</b> — data is stored only in this browser (fictional fixtures). Connect Supabase for the real shared backend.{' '}
-          <button className="btn-sm btn-ghost" style={{ minHeight: 26, padding: '0 .5rem' }} onClick={() => { if (confirm('Reset all demo data in this browser?')) demo!.resetDemo() }}>Reset demo</button>
+          <ConfirmButton className="btn-sm btn-ghost" confirmText="Tap again to erase demo data" onConfirm={() => demo!.resetDemo()}>Reset demo</ConfirmButton>
         </div>
       )}
       {!online && <div className="banner offline" role="alert"><b>Offline.</b> You can browse the cached menu. Orders, payments and claims need a connection — use the manual contingency for cash service.</div>}

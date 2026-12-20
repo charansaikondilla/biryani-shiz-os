@@ -1,15 +1,22 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { Component, type ReactNode } from 'react'
+import { Component, Suspense, lazy, type ReactNode } from 'react'
 import { AuthProvider, RequireRole } from './app/shell'
-import { ToastProvider } from './components/ui'
+import { Loading, ToastProvider } from './components/ui'
 import { HomePage, MenuPage, OrderStatusPage, PrivacyPage } from './features/customer/CustomerPages'
-import { ClaimPage, MembershipPage } from './features/loyalty/MembershipPages'
-import { LoginPage } from './features/staff/LoginPage'
-import { WaiterPage } from './features/staff/FloorPages'
-import { KioskPage, KitchenPage, OrdersExecPage, TokenDisplayPage } from './features/staff/OpsPages'
-import { CashierPage } from './features/billing/CashierPage'
-import { AdminPage } from './features/admin/AdminPage'
-import { ManagerPage } from './features/admin/ManagerPage'
+
+// Code splitting: customers download only the customer screens; staff/admin bundles load on demand.
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, key: K) => lazy(() => load().then((m) => ({ default: m[key] })))
+const MembershipPage = named(() => import('./features/loyalty/MembershipPages'), 'MembershipPage')
+const ClaimPage = named(() => import('./features/loyalty/MembershipPages'), 'ClaimPage')
+const LoginPage = named(() => import('./features/staff/LoginPage'), 'LoginPage')
+const WaiterPage = named(() => import('./features/staff/FloorPages'), 'WaiterPage')
+const KioskPage = named(() => import('./features/staff/OpsPages'), 'KioskPage')
+const KitchenPage = named(() => import('./features/staff/OpsPages'), 'KitchenPage')
+const OrdersExecPage = named(() => import('./features/staff/OpsPages'), 'OrdersExecPage')
+const TokenDisplayPage = named(() => import('./features/staff/OpsPages'), 'TokenDisplayPage')
+const CashierPage = named(() => import('./features/billing/CashierPage'), 'CashierPage')
+const AdminPage = named(() => import('./features/admin/AdminPage'), 'AdminPage')
+const ManagerPage = named(() => import('./features/admin/ManagerPage'), 'ManagerPage')
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -35,6 +42,7 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <HashRouter>
+            <Suspense fallback={<Loading />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/menu" element={<MenuPage />} />
@@ -54,6 +62,7 @@ export default function App() {
               <Route path="/staff/kitchen" element={<RequireRole roles={['owner', 'kitchen']}><KitchenPage /></RequireRole>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </HashRouter>
         </AuthProvider>
       </ToastProvider>

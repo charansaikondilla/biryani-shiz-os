@@ -109,6 +109,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     markInboxRead: (id) => rpc('api_mark_inbox_read', { p_id: id }),
     setMarketingConsent: (v) => rpc('api_set_marketing_consent', { p_value: v }),
     async customerSignOut() { await sb.auth.signOut() },
+    async deleteMyData(confirm) { await rpc('api_delete_my_data', { p_confirm: confirm }); await sb.auth.signOut() },
 
     getFloor: () => rpc('api_floor'),
     openTable: (tableId, requestId) => rpc('api_open_table', { p_table_id: tableId, p_request_id: requestId }),
@@ -166,7 +167,8 @@ export function createSupabaseApi(url: string, key: string): Api {
     getRewardRules: () => rpc('api_reward_rules'),
     setRewardRule: (r) => rpc('api_set_reward_rule', { p_rule: r }),
     issueMonthlyRewards: (month) => rpc('api_issue_monthly_rewards', { p_month: month }),
-    listMembers: () => rpc('api_list_members'),
+    listMembers: (o) => rpc('api_list_members', { p_search: o?.search ?? null, p_limit: o?.limit ?? 50, p_offset: o?.offset ?? 0 }),
+    staffEraseMember: (code, reason) => rpc('api_staff_erase_member', { p_member_code: code, p_reason: reason }),
     listAudit: () => rpc('api_list_audit'),
     getReport: (from, to) => rpc('api_report', { p_from: from, p_to: to }),
     scheduleCampaign: (a) => rpc('api_schedule_campaign', { p_title: a.title, p_body: a.body }),

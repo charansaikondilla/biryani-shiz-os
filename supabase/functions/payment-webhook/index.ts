@@ -5,7 +5,10 @@ import { json, hmacSha256Hex, safeEqual, serviceClient, sha256Hex } from '../_sh
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+  const len = Number(req.headers.get('content-length') ?? '0')
+  if (len > 65536) return json({ error: 'payload too large' }, 413)
   const raw = await req.text()
+  if (raw.length > 65536) return json({ error: 'payload too large' }, 413)
   const secret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET')
   if (!secret) return json({ error: 'webhook not configured' }, 503)
   const sig = req.headers.get('x-razorpay-signature') ?? ''

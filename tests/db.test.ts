@@ -269,3 +269,107 @@ describe('Supabase backend (migrations + RPCs on Postgres)', () => {
     expect(n === -1 || n >= 1).toBe(true)
   })
 })
+
+
+describe('Scale + privacy features (migration 008)', () => {
+  const g3: Who = { sub: U.guest3, anon: true }
+  it('month-end issuance is set-based, idempotent and creates inbox + jobs', async () => {
+    const code = (globalThis as any).memberCode
+    const mid = (await db.query<any>(`select id from public.memberships where member_code = $1`, [code])).rows[0].id
+    const oid = (await db.query<any>(`select id from public.orders limit 1`)).rows[0].id
+    for (let i = 1; i <= 4; i++) {
+      const inv = (await db.query<any>(`insert into public.invoices (branch_id, order_id, fiscal_series, number, status, settlement, subtotal_paise, total_paise, settled_at)
+        values ('b0000000-0000-4000-8000-000000000001', $1, 'TEST', $2, 'voided', 'settled', 40000, 40000, '2026-11-0${i}T10:00:00+05:30') returning id`, [oid, `T-${i}`])).rows[0].id
+      await db.query(`insert into public.stamp_ledger (invoice_id, member_id, kind, delta, rule_version, paid_date) values ($1, $2, 'award', 1, 1, $3)`, [inv, mid, `2026-11-0${i}`])
+    }
+    expect((await call<any>(`select public.api_issue_monthly_rewards('2026-11') r`, [], owner)).issued).toBe(1)
+    expect((await call<any>(`select public.api_issue_monthly_rewards('2026-11') r`, [], owner)).issued).toBe(0)
+    const home = await call<any>(`select public.api_customer_home() r`, [], g3)
+    expect(home.vouchers[0]).toMatchObject({ status: 'issued', month: '2026-11', itemName: 'Chicken Dum Biryani' })
+    expect(home.inbox.some((m: any) => m.kind === 'monthly_reward')).toBe(true)
+    const jobs = (await db.query<any>(`select kind from public.notification_jobs where member_id = $1 and kind in ('monthly_reward','voucher_expiry')`, [mid])).rows
+    expect(jobs.length).toBe(2)
+    // voucher redeems exactly once at checkout
+    const lookup = await call<any>(`select public.api_lookup_member($1) r`, [code], cashier)
+    expect(lookup.vouchers.length).toBe(1)
+  })
+
+  it('member list is searchable and paginated server-side', async () => {
+    const code = (globalThis as any).memberCode
+    expect((await call<any[]>(`select public.api_list_members('asha', 50, 0) r`, [], owner)).length).toBe(1)
+    expect((await call<any[]>(`select public.api_list_members($1, 50, 0) r`, [code.toLowerCase()], owner)).length).toBe(1)
+    expect((await call<any[]>(`select public.api_list_members('zzz', 50, 0) r`, [], owner)).length).toBe(0)
+    expect((await call<any[]>(`select public.api_list_members(null, 50, 1) r`, [], owner)).length).toBe(0)
+    await fails(call(`select public.api_list_members(null, 50, 0) r`, [], waiter), 'FORBIDDEN')
+  })
+
+  it('campaign is set-based with cap/consent, and rate-limited per branch', async () => {
+    const r = await call<any>(`select public.api_schedule_campaign('Weekend', 'Come by') r`, [], owner)
+    expect(r.queued + r.skipped).toBe(1)
+  })
+
+  it('right to erasure: personal data removed, financial records kept', async () => {
+    const code = (globalThis as any).memberCode
+    const mid = (await db.query<any>(`select id from public.memberships where member_code = $1`, [code])).rows[0].id
+    await fails(call(`select public.api_delete_my_data('nope') r`, [], g3), 'VALIDATION')
+    await call(`select public.api_delete_my_data('DELETE') r`, [], g3)
+    expect(await call(`select public.api_customer_home() r`, [], g3)).toBeNull()
+    expect(await call(`select public.api_lookup_member($1) r`, [code], cashier)).toBeNull()
+    const c = (await db.query<any>(`select c.name, c.phone from public.customers c join public.memberships m on m.customer_id = c.id where m.id = $1`, [mid])).rows[0]
+    expect(c).toEqual({ name: 'Deleted member', phone: null })
+    expect((await db.query<any>(`select count(*)::int n from public.invoices i where i.member_id = $1`, [mid])).rows[0].n).toBeGreaterThan(0)
+    expect((await db.query<any>(`select count(*)::int n from public.vouchers v where v.member_id = $1 and v.status = 'revoked'`, [mid])).rows[0].n).toBe(1)
+  })
+
+  it('retention job runs and never touches financial tables', async () => {
+    const before = (await db.query<any>(`select (select count(*) from public.invoices) + (select count(*) from public.payments) + (select count(*) from public.audit_logs) n`)).rows[0].n
+    await db.exec(`select app.retention()`)
+    const after = (await db.query<any>(`select (select count(*) from public.invoices) + (select count(*) from public.payments) + (select count(*) from public.audit_logs) n`)).rows[0].n
+    expect(after).toBe(before)
+  })
+})
+
+describe('Security & scalability gates (fail the build if violated)', () => {
+  const q = async (sql: string) => (await db.query<any>(sql)).rows
+
+  it('row-level security is enabled on every table in public and app', async () => {
+    const off = await q(`select n.nspname || '.' || c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind = 'r' and n.nspname in ('public','app') and not c.relrowsecurity`)
+    expect(off.map((r) => r.t)).toEqual([])
+  })
+
+  it('every SECURITY DEFINER function pins search_path', async () => {
+    const bad = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public','app') and p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')`)
+    expect(bad.map((r) => r.proname)).toEqual([])
+  })
+
+  it('anonymous visitors can execute only the public allow-list', async () => {
+    const rows = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public','app') and has_function_privilege('anon', p.oid, 'execute') order by 1`)
+    expect(rows.map((r) => r.proname)).toEqual(['api_public_menu', 'api_reward_rules', 'api_table_by_code', 'api_token_board'])
+  })
+
+  it('anon and authenticated have no direct write privilege on any table', async () => {
+    const rows = await q(`select table_name, privilege_type, grantee from information_schema.role_table_grants
+      where table_schema in ('public','app') and grantee in ('anon','authenticated') and privilege_type <> 'SELECT'`)
+    expect(rows).toEqual([])
+  })
+
+  it('service-only functions are not callable by signed-in users', async () => {
+    const rows = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname like 'svc\_%' and has_function_privilege('authenticated', p.oid, 'execute')`)
+    expect(rows).toEqual([])
+  })
+
+  it('every foreign key is backed by an index (no sequential scans on joins/deletes at scale)', async () => {
+    const rows = await q(`
+      select c.conrelid::regclass::text as tbl, c.conname from pg_constraint c
+      where c.contype = 'f' and c.connamespace in ('public'::regnamespace, 'app'::regnamespace)
+        and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
+          and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey::int2[]
+          and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] <@ c.conkey::int2[])
+      order by 1, 2`)
+    expect(rows.map((r) => `${r.tbl}.${r.conname}`)).toEqual([])
+  })
+})

@@ -56,4 +56,5 @@ push to `main`. Enable it once: **Settings → Pages → Source: GitHub Actions*
 | `#/staff/waiter`, `#/staff/orders`, `#/staff/cashier`, `#/staff/kitchen` | Staff roles |
 | `#/kiosk`, `#/display/tokens` | Device modes |
 
-See `BUILD_STATUS.md` for verified requirements, test evidence and open launch blockers.
+See `BUILD_STATUS.md` for verified requirements, test evidence and open launch blockers,
+`SECURITY.md` for the security design and `SCALABILITY.md` for capacity and scaling.

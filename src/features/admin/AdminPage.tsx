@@ -5,7 +5,9 @@ import { formatINR, rupeesToPaise } from '../../domain/money'
 import { ROLE_LABEL } from '../../domain/permissions'
 import { istMonth, previousMonth } from '../../domain/time'
 import { Banners, TopBar, useAuth } from '../../app/shell'
-import { Empty, LiveState, Modal, Money, QR, Status, Tabs, VegDot, fmtDateTime, useAction, useLive } from '../../components/ui'
+import { ConfirmButton, Empty, ErrorBox, LiveState, Modal, Money, QR, Status, Tabs, VegDot, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
+import { useEffect } from 'react'
+import type { Member } from '../../data/types'
 import { ReportView } from './ReportView'
 
 type Tab = 'dash' | 'menu' | 'tables' | 'staff' | 'rewards' | 'members' | 'campaigns' | 'audit' | 'security'
@@ -217,6 +219,7 @@ function StaffAdmin() {
 function RewardsAdmin() {
   const live = useLive(() => api.getRewardRules(), [], 60000)
   const [month, setMonth] = useState(previousMonth(istMonth()))
+  const [issued, setIssued] = useState<string | null>(null)
   const [f, setF] = useState<null | { discount: string; visits: string; min: string; item: string; days: string; effective: string }>(null)
   const { busy, run } = useAction()
   const cur = live.data?.[0]
@@ -266,29 +269,55 @@ function RewardsAdmin() {
       <div className="card stack">
         <h3>Month-end rewards</h3>
         <p className="small muted">Runs automatically on the 1st (IST) in production via a scheduled job; safe to re-run — each member gets at most one voucher per month and rule.</p>
-        <div className="row nw" style={{ maxWidth: 400 }}><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" /><button className="btn-gold" disabled={busy} onClick={() => run(() => api.issueMonthlyRewards(month)).then((r) => r && alert(`${r.issued} voucher(s) issued for ${month}`))}>Issue for {month}</button></div>
+        <div className="row nw" style={{ maxWidth: 400 }}><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" /><button className="btn-gold" disabled={busy} onClick={() => run(() => api.issueMonthlyRewards(month)).then((r) => r && setIssued(`${r.issued} voucher(s) issued for ${month}`))}>Issue for {month}</button></div>
+        {issued && <div className="alert ok small">{issued}</div>}
       </div>
     </div>
   )
 }
 
 function MembersAdmin() {
-  const live = useLive(() => api.listMembers(), [], 30000)
+  const PAGE = 50
   const [q, setQ] = useState('')
+  const [term, setTerm] = useState('')
+  const [rows, setRows] = useState<Member[] | null>(null)
+  const [more, setMore] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [erase, setErase] = useState<Member | null>(null)
+  const [reason, setReason] = useState('')
+  const { busy, run } = useAction()
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 300); return () => clearTimeout(t) }, [q]) // debounce server search
+  const load = async (offset: number) => {
+    try {
+      const page = await api.listMembers({ search: term || undefined, limit: PAGE, offset })
+      setRows((r) => (offset === 0 ? page : [...(r ?? []), ...page])); setMore(page.length === PAGE); setErr(null)
+    } catch (e) { setErr(errorText(e)) }
+  }
+  useEffect(() => { load(0) }, [term]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack">
       <input type="search" placeholder="Search name or member code" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 360 }} aria-label="Search members" />
-      <LiveState live={live} isEmpty={(d) => d.length === 0} empty={<Empty title="No members yet">Members join by scanning the QR on a paid receipt.</Empty>}>
-        {(ms) => (
-          <div className="scroll-x"><table className="t">
-            <thead><tr><th>Name</th><th>Code</th><th>Phone</th><th className="num">This month</th><th className="num">Lifetime</th><th>Marketing</th><th>Joined</th></tr></thead>
-            <tbody>{ms.filter((m) => !q || `${m.name} ${m.memberCode}`.toLowerCase().includes(q.toLowerCase())).map((m) => (
-              <tr key={m.id}><td>{m.name}</td><td className="mono small">{m.memberCode}</td><td>{m.phoneMasked}</td><td className="num">{m.stampsThisMonth}/{m.visitsRequired}</td><td className="num">{m.lifetimeStamps}</td><td>{m.marketingConsent ? 'opted in' : '—'}</td><td className="small">{fmtDateTime(m.createdAt)}</td></tr>
-            ))}</tbody>
-          </table></div>
-        )}
-      </LiveState>
-      <p className="tiny muted">Phone numbers are masked in all staff views.</p>
+      {err && <ErrorBox text={err} onRetry={() => load(0)} />}
+      {rows === null ? <div className="skeleton" /> : rows.length === 0 ? <Empty title={term ? 'No matching members' : 'No members yet'}>Members join by scanning the QR on a paid receipt.</Empty> : (
+        <div className="scroll-x"><table className="t">
+          <thead><tr><th>Name</th><th>Code</th><th>Phone</th><th className="num">This month</th><th className="num">Lifetime</th><th>Marketing</th><th>Joined</th><th /></tr></thead>
+          <tbody>{rows.map((m) => (
+            <tr key={m.id}><td>{m.name}</td><td className="mono small">{m.memberCode}</td><td>{m.phoneMasked}</td><td className="num">{m.stampsThisMonth}/{m.visitsRequired}</td><td className="num">{m.lifetimeStamps}</td><td>{m.marketingConsent ? 'opted in' : '—'}</td><td className="small">{fmtDateTime(m.createdAt)}</td>
+              <td><button className="btn-sm btn-ghost" onClick={() => setErase(m)}>Erase…</button></td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      {more && <button onClick={() => load(rows?.length ?? 0)}>Load more</button>}
+      <p className="tiny muted">Phone numbers are masked in all staff views. Search and paging run on the server, so this stays fast with many thousands of members.</p>
+      {erase && (
+        <Modal title={`Erase ${erase.name}`} onClose={() => setErase(null)}>
+          <div className="stack">
+            <p className="small">Use only for a verified request from this person. Their name, phone, inbox and unused rewards are erased and the member code is retired. Paid bills stay for tax records. This is audited and cannot be undone.</p>
+            <label className="field">Reason (audited)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+            <ConfirmButton className="btn-danger" disabled={busy || !reason.trim()} confirmText="Tap again to erase permanently" onConfirm={() => run(() => api.staffEraseMember(erase.memberCode, reason), 'Member data erased').then(() => { setErase(null); setReason(''); load(0) })}>Erase member data</ConfirmButton>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }
@@ -305,7 +334,7 @@ function CampaignsAdmin() {
         <label className="field">Title<input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="field">Message<textarea value={body} maxLength={200} onChange={(e) => setBody(e.target.value)} /></label>
         <div className="alert info small">Sent only to members who opted in to marketing, within 11:30–19:00 IST, and at most 2 marketing messages per member per week. Goes to the in-app inbox and push (if enabled).</div>
-        <button className="btn-gold" disabled={busy || !title.trim() || !body.trim()} onClick={() => { if (confirm(`Send “${title}” to all opted-in members now?`)) run(() => api.scheduleCampaign({ title, body })).then((r) => r && setRes(`${r.queued} sent · ${r.skipped} skipped (no consent, quiet hours or weekly cap)`)) }}>Send to opted-in members</button>
+        <ConfirmButton className="btn-gold" disabled={busy || !title.trim() || !body.trim()} confirmText="Tap again to send now" onConfirm={() => run(() => api.scheduleCampaign({ title, body })).then((r) => r && setRes(`${r.queued} queued · ${r.skipped} skipped (no consent, quiet hours or weekly cap)`))}>Send to opted-in members</ConfirmButton>
         {res && <div className="alert ok small">{res}</div>}
       </div>
       <div className="stack">

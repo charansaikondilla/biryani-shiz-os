@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, requestId } from '../../data'
 import type { ClaimResult, CustomerHome } from '../../data/types'
 import { Banners, TopBar } from '../../app/shell'
-import { ErrorBox, LiveState, Money, QR, Status, Tabs, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
+import { ConfirmButton, ErrorBox, LiveState, Money, QR, Status, Tabs, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
 import { pushSupported, requestPush } from '../notifications/push'
 
 export function MembershipPage() {
@@ -119,8 +119,9 @@ function MemberHome({ h, reload }: { h: CustomerHome; reload: () => void }) {
           <div className="card stack">
             <h3>This device</h3>
             <p className="small muted">Your membership is stored securely on this device. Keep your recovery code safe to restore it on another phone.</p>
-            <button className="btn-danger" onClick={() => { if (confirm('Sign out of the club on this device? You will need your recovery code to come back.')) run(async () => { await api.customerSignOut(); reload() }) }}>Sign out on this device</button>
+            <ConfirmButton className="btn-danger" confirmText="Tap again — you'll need your recovery code to return" onConfirm={() => run(async () => { await api.customerSignOut(); reload() })}>Sign out on this device</ConfirmButton>
           </div>
+          <DeleteMyData onDone={reload} />
           <Link to="/privacy" className="small">Privacy & membership terms</Link>
         </div>
       )}
@@ -213,5 +214,18 @@ export function ClaimPage() {
         )}
       </main>
     </>
+  )
+}
+
+function DeleteMyData({ onDone }: { onDone: () => void }) {
+  const [text, setText] = useState('')
+  const { busy, run } = useAction()
+  return (
+    <div className="card stack">
+      <h3>Delete my data</h3>
+      <p className="small muted">Erases your name, phone number, inbox and unused rewards, and retires your member code. Bills already paid are kept for tax records without your personal details. This cannot be undone.</p>
+      <label className="field">Type DELETE to confirm<input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /></label>
+      <button className="btn-danger" disabled={busy || text !== 'DELETE'} onClick={() => run(async () => { await api.deleteMyData(text); onDone() }, 'Your membership data was deleted')}>Delete permanently</button>
+    </div>
   )
 }

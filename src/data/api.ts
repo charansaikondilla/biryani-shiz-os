@@ -38,6 +38,7 @@ export interface Api {
   markInboxRead(id: string): Promise<void>
   setMarketingConsent(v: boolean): Promise<void>
   customerSignOut(): Promise<void>
+  deleteMyData(confirm: string): Promise<void>
 
   // floor / orders
   getFloor(): Promise<FloorTable[]>
@@ -86,7 +87,8 @@ export interface Api {
   getRewardRules(): Promise<RewardRule[]>
   setRewardRule(rule: Omit<RewardRule, 'version'>): Promise<RewardRule>
   issueMonthlyRewards(month: string): Promise<{ issued: number }>
-  listMembers(): Promise<Member[]>
+  listMembers(opts?: { search?: string; limit?: number; offset?: number }): Promise<Member[]>
+  staffEraseMember(memberCode: string, reason: string): Promise<void>
   listAudit(): Promise<AuditEntry[]>
   getReport(from: string, to: string): Promise<Report>
   scheduleCampaign(args: { title: string; body: string }): Promise<{ queued: number; skipped: number }>

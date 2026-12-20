@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Dependency audit (fails on high/critical advisories in production deps)
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - name: Unit, flow and database tests (all migrations on real Postgres via PGlite)
@@ -39,9 +41,19 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with: { path: dist }
 
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Scan history for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, secrets-scan]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

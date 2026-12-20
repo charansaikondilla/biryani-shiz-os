@@ -90,11 +90,17 @@ export function useLive<T>(fetcher: () => Promise<T>, deps: unknown[] = [], poll
   useEffect(() => {
     setLoading(true)
     reload()
-    const unsub = api.subscribe(() => { reload() })
-    const t = setInterval(reload, pollMs)
-    const on = () => reload()
-    window.addEventListener('online', on)
-    return () => { unsub(); clearInterval(t); window.removeEventListener('online', on) }
+    // Realtime events arrive in bursts (one order touches several rows): coalesce them into one fetch.
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; if (!document.hidden) reload() }, 300) }
+    const unsub = api.subscribe(soon)
+    // Polling is only a safety net when realtime is live; it stops while the tab is hidden.
+    const interval = api.mode === 'supabase' ? Math.max(pollMs * 2, 20000) : pollMs
+    const t = setInterval(() => { if (!document.hidden && navigator.onLine !== false) reload() }, interval)
+    const onVisible = () => { if (!document.hidden) reload() }
+    window.addEventListener('online', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { unsub(); clearInterval(t); if (timer) clearTimeout(timer); window.removeEventListener('online', onVisible); document.removeEventListener('visibilitychange', onVisible) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
   return { data, error, loading, reload, setData }
@@ -194,4 +200,16 @@ export function fmtTime(iso: string) {
 }
 export function fmtDateTime(iso: string) {
   return new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+}
+
+/** Two-step confirm (works where browser dialogs are blocked, e.g. embedded previews and kiosks). */
+export function ConfirmButton({ onConfirm, children, confirmText = 'Tap again to confirm', className = '', disabled }: { onConfirm: () => void; children: ReactNode; confirmText?: string; className?: string; disabled?: boolean }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(t) }, [armed])
+  return (
+    <button className={`${className} ${armed ? 'btn-danger' : ''}`} disabled={disabled} aria-live="polite"
+      onClick={() => { if (armed) { setArmed(false); onConfirm() } else setArmed(true) }}>
+      {armed ? confirmText : children}
+    </button>
+  )
 }

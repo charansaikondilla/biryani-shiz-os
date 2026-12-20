@@ -22,7 +22,7 @@ const KEY = 'bsos-demo-v1'
 const CUSTOMER_KEY = 'bsos-demo-customer'
 const STAFF_KEY = 'bsos-demo-staff'
 
-interface DbMember { id: string; name: string; phone: string; memberCode: string; createdAt: string; marketingConsent: boolean; recoveryHash: string; deviceSecretHash: string }
+interface DbMember { id: string; name: string; phone: string | null; deletedAt?: string | null; memberCode: string; createdAt: string; marketingConsent: boolean; recoveryHash: string; deviceSecretHash: string }
 interface DbInvoice extends Omit<Invoice, 'claimUrl' | 'memberName' | 'claimed' | 'paidPaise' | 'refundedPaise' | 'settlement'> { claimTokenHash: string | null; claimExpiresAt: string | null; claimUsedAt: string | null; settlement: Invoice['settlement'] }
 interface DbInbox extends InboxMessage { memberId: string }
 
@@ -462,7 +462,7 @@ export class DemoApi implements Api {
   }
   private memberByCode(code?: string) {
     if (!code) return undefined
-    const m = this.db.members.find((x) => x.memberCode === code.trim().toUpperCase())
+    const m = this.db.members.find((x) => x.memberCode === code.trim().toUpperCase() && !x.deletedAt)
     if (!m) throw new DomainError('NOT_FOUND', 'Member not found')
     return m
   }
@@ -632,7 +632,7 @@ export class DemoApi implements Api {
   }
   async lookupMember(memberCode: string) {
     this.require('members.view')
-    const m = this.db.members.find((x) => x.memberCode === memberCode.trim().toUpperCase())
+    const m = this.db.members.find((x) => x.memberCode === memberCode.trim().toUpperCase().replace(/^BSMEMBER:/, '') && !x.deletedAt)
     if (!m) return null
     const vs = this.db.vouchers.filter((v) => v.memberId === m.id && v.status === 'issued' && v.expiresAt > now())
     return { member: this.memberView(m), vouchers: vs.map((v) => ({ id: v.id, itemName: v.itemName, expiresAt: v.expiresAt })) }
@@ -718,7 +718,7 @@ export class DemoApi implements Api {
   private memberView(m: DbMember): Member {
     const rule = ruleAt(this.db.rules, now())
     return {
-      id: m.id, name: m.name, phoneMasked: maskPhone(m.phone), memberCode: m.memberCode, createdAt: m.createdAt, marketingConsent: m.marketingConsent,
+      id: m.id, name: m.name, phoneMasked: m.phone ? maskPhone(m.phone) : '—', memberCode: m.memberCode, createdAt: m.createdAt, marketingConsent: m.marketingConsent,
       stampsThisMonth: qualifyingVisits(this.db.stamps, m.id, istMonth()), visitsRequired: rule.visitsRequired,
       lifetimeStamps: this.db.stamps.filter((s) => s.memberId === m.id && !s.reversed).length,
     }
@@ -928,7 +928,7 @@ export class DemoApi implements Api {
     const a = this.require('rewards.manage')
     if (!/^\d{4}-\d{2}$/.test(month)) throw new DomainError('VALIDATION', 'Month must be YYYY-MM')
     let issued = 0
-    for (const m of this.db.members) {
+    for (const m of this.db.members.filter((x) => !x.deletedAt)) {
       const monthEnd = new Date(`${month}-28T00:00:00+05:30`).toISOString()
       const rule = ruleAt(this.db.rules, monthEnd)
       const already = this.db.vouchers.some((v) => v.memberId === m.id && v.month === month && v.ruleVersion === rule.version)
@@ -942,9 +942,37 @@ export class DemoApi implements Api {
     this.save()
     return { issued }
   }
-  async listMembers() {
+  async listMembers(opts?: { search?: string; limit?: number; offset?: number }) {
     this.require('members.view')
-    return this.db.members.map((m) => this.memberView(m))
+    const term = opts?.search?.trim().toLowerCase()
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200), offset = Math.max(opts?.offset ?? 0, 0)
+    return this.db.members
+      .filter((m) => !m.deletedAt && (!term || m.name.toLowerCase().startsWith(term) || m.memberCode.toLowerCase().startsWith(term)))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(offset, offset + limit).map((m) => this.memberView(m))
+  }
+  private erase(m: DbMember) {
+    m.name = 'Deleted member'; m.phone = null; m.marketingConsent = false; m.deletedAt = now()
+    m.memberCode = `ERASED-${randomCode(10)}`; m.deviceSecretHash = `erased-${randomCode(16)}`; m.recoveryHash = `erased-${randomCode(16)}`
+    for (const v of this.db.vouchers) if (v.memberId === m.id && (v.status === 'issued' || v.status === 'reserved')) v.status = 'revoked'
+    this.db.inbox = this.db.inbox.filter((i) => i.memberId !== m.id)
+  }
+  async deleteMyData(confirm: string) {
+    const m = await this.currentMember()
+    if (!m) throw new DomainError('UNAUTHORIZED', 'Not signed in')
+    if (confirm !== 'DELETE') throw new DomainError('VALIDATION', 'Type DELETE to confirm')
+    this.audit('customer', 'privacy.erase_self', m.memberCode)
+    this.erase(m)
+    safeSet(CUSTOMER_KEY, null)
+    this.save()
+  }
+  async staffEraseMember(memberCode: string, reason: string) {
+    const a = this.require('staff.manage')
+    if (!reason.trim()) throw new DomainError('VALIDATION', 'Reason required')
+    const m = this.db.members.find((x) => x.memberCode === memberCode.trim().toUpperCase() && !x.deletedAt)
+    if (!m) throw new DomainError('NOT_FOUND', 'Member not found')
+    this.audit(a.name, 'privacy.erase_member', `${m.memberCode} — ${reason}`)
+    this.erase(m)
+    this.save()
   }
   async listAudit() { this.require('audit.view'); return clone(this.db.audit.slice(0, 200)) }
   async getReport(from: string, to: string): Promise<Report> {
@@ -991,7 +1019,7 @@ export class DemoApi implements Api {
     if (!args.title.trim() || !args.body.trim()) throw new DomainError('VALIDATION', 'Title and message required')
     let queued = 0, skipped = 0
     const weekAgo = addDays(now(), -7)
-    for (const m of this.db.members) {
+    for (const m of this.db.members.filter((x) => !x.deletedAt)) {
       const lastVisit = this.db.invoices.filter((i) => i.memberId === m.id && i.settledAt).map((i) => i.settledAt!).sort().pop() ?? null
       const check = checkSend({ kind: 'campaign', marketingConsent: m.marketingConsent, now: now(), marketingSentLast7d: this.db.campaignsSent.filter((c) => c.memberId === m.id && c.at > weekAgo).length, lastVisitAt: lastVisit, eventCreatedAt: now() })
       if (!check.send) { skipped++; continue }

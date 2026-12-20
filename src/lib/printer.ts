@@ -18,16 +18,28 @@ export function browserPrint() {
   window.print()
 }
 
-/** Minimal ESC/POS text builder (58/80mm). QR printing uses GS ( k. Must be validated on the actual printer. */
+/**
+ * Minimal ESC/POS builder (58/80 mm). Commands are written as byte numbers (no control characters in the bundle).
+ * QR printing uses GS ( k. Must be validated on the actual printer.
+ */
 export function escpos(lines: string[], qr?: string): string {
-  const ESC = '\x1b', GS = '\x1d'
-  let s = `${ESC}@` + lines.join('\n') + '\n'
+  const ESC = 0x1b, GS = 0x1d, LF = 0x0a
+  const enc = new TextEncoder()
+  const out: number[] = [ESC, 0x40] // initialise
+  for (const l of lines) out.push(...enc.encode(l), LF)
   if (qr) {
-    const data = new TextEncoder().encode(qr)
+    const data = enc.encode(qr)
     const len = data.length + 3
-    const pL = String.fromCharCode(len % 256), pH = String.fromCharCode(Math.floor(len / 256))
-    s += `${ESC}a\x01${GS}(k\x04\x001A2\x00${GS}(k\x03\x001C\x06${GS}(k\x03\x001E1${GS}(k${pL}${pH}1P0${qr}${GS}(k\x03\x001Q0\n${ESC}a\x00`
+    out.push(ESC, 0x61, 1) // centre
+    out.push(GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0) // QR model 2
+    out.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, 6) // module size 6
+    out.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31) // error correction M
+    out.push(GS, 0x28, 0x6b, len % 256, Math.floor(len / 256), 0x31, 0x50, 0x30, ...data) // store data
+    out.push(GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30, LF) // print
+    out.push(ESC, 0x61, 0)
   }
-  s += `\n\n\n${GS}V\x01`
-  return btoa(unescape(encodeURIComponent(s)))
+  out.push(LF, LF, LF, GS, 0x56, 1) // feed + partial cut
+  let bin = ''
+  for (const b of out) bin += String.fromCharCode(b)
+  return btoa(bin)
 }
