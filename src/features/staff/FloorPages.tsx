@@ -16,7 +16,7 @@ export function FloorGrid({ tables, selected, onSelect, mineOnly, staffId }: { t
     <div className="stack lg">
       {zones.map((z) => (
         <section key={z} className="stack">
-          <h3 className="muted small" style={{ textTransform: 'uppercase', letterSpacing: '.08em' }}>{z}</h3>
+          <h3 className="muted">{z}</h3>
           <div className="grid cols-4">
             {shown.filter((t) => t.zone === z).map((t) => (
               <button key={t.id} className={`table-tile ${t.state} ${selected === t.id ? 'selected' : ''}`} onClick={() => onSelect(t)} aria-label={`Table ${t.label}, ${t.state}`}>

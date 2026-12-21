@@ -77,8 +77,8 @@ export function CartSummary({ menu, cart, setCart, allowNotes = true }: { menu: 
         if (!it) return <div key={id} className="alert warn">An item in your cart is no longer available.</div>
         return (
           <div key={id} className="stack" style={{ gap: '.3rem', borderBottom: '1px solid var(--line)', paddingBottom: '.5rem' }}>
+            <span className="row nw" style={{ gap: '.45rem', fontWeight: 600 }}><VegDot veg={it.veg} /> {it.name}</span>
             <div className="row between nw">
-              <span className="row nw" style={{ gap: '.4rem' }}><VegDot veg={it.veg} /> {it.name}</span>
               <QtyControl qty={v.qty} onChange={(n) => setCart({ ...cart, [id]: { ...v, qty: n } })} label={it.name} />
               <Money p={it.pricePaise * v.qty} />
             </div>
