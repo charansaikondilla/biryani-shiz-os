@@ -1,6 +1,6 @@
 # BUILD_STATUS — Biryani Shiz OS v6.0
 
-Last updated: 2026-12-20 (v6.0.1 — security & scalability hardening, migration 008). Total automated tests: **47 passing**. This is an honest status: "done" means implemented **and** covered by an automated test
+Last updated: 2026-12-20 (v6.0.1 — security & scalability hardening, migration 008). Total automated tests: **48 passing**. v6.1 (2026-12-22): redesign (taste-skill direction, colour-psychology palette, self-hosted Figtree + Gabarito), staff sidebar workspace, screens-and-links page with QR codes, demo sign-in credentials, GUIDE.md. This is an honest status: "done" means implemented **and** covered by an automated test
 listed below. Nothing here claims zero defects; hardware, payment-provider and device-push items need real-world testing.
 
 ## Test evidence (automated, run with `npm test`)

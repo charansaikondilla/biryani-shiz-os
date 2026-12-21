@@ -3,27 +3,35 @@ import { api, requestId } from '../../data'
 import type { Payment } from '../../data/types'
 import { rupeesToPaise } from '../../domain/money'
 import { istDate } from '../../domain/time'
-import { Banners, TopBar } from '../../app/shell'
-import { Empty, LiveState, Modal, Money, Status, Tabs, useAction, useLive } from '../../components/ui'
+import { Workspace, type NavItem } from '../../app/shell'
+import { Empty, LiveState, Modal, Money, Status, useAction, useLive } from '../../components/ui'
 import { FloorGrid, OrderCard, TablePanel } from '../staff/FloorPages'
 import { ReportView } from './ReportView'
 import { AuditLog } from './AdminPage'
 
+type MTab = 'floor' | 'orders' | 'refunds' | 'reports' | 'audit'
+const MNAV: NavItem<MTab>[] = [
+  { id: 'floor', label: 'Live floor', group: 'Shift' },
+  { id: 'orders', label: 'Orders and delays', group: 'Shift' },
+  { id: 'refunds', label: 'Refunds', group: 'Money' },
+  { id: 'reports', label: 'Sales', group: 'Money' },
+  { id: 'audit', label: 'Activity log', group: 'Records' },
+]
+
 export function ManagerPage() {
-  const [tab, setTab] = useState<'floor' | 'orders' | 'refunds' | 'reports' | 'audit'>('floor')
+  const [tab, setTab] = useState<MTab>('floor')
+  const titles: Record<MTab, string> = { floor: 'Live floor', orders: 'Orders and delays', refunds: 'Refunds', reports: 'Sales', audit: 'Activity log' }
   return (
-    <>
-      <Banners />
-      <TopBar title="Manager" />
-      <main className="page stack lg">
-        <Tabs value={tab} onChange={setTab} items={[{ id: 'floor', label: 'Live floor' }, { id: 'orders', label: 'Orders & delays' }, { id: 'refunds', label: 'Refunds' }, { id: 'reports', label: 'Reports' }, { id: 'audit', label: 'Activity' }]} />
+    <Workspace title="Manager" nav={MNAV} value={tab} onChange={setTab}>
+      <div className="stack lg">
+        {tab !== 'reports' && <h1>{titles[tab]}</h1>}
         {tab === 'floor' && <ManagerFloor />}
         {tab === 'orders' && <ManagerOrders />}
         {tab === 'refunds' && <Refunds />}
         {tab === 'reports' && <ReportView defaultDays={1} showCost={false} />}
         {tab === 'audit' && <AuditLog />}
-      </main>
-    </>
+      </div>
+    </Workspace>
   )
 }
 

@@ -113,7 +113,8 @@ export function useNow(ms = 30000) {
 }
 
 // ---------- presentational ----------
-export const Money = ({ p, className }: { p: number; className?: string }) => <span className={`nowrap ${className ?? ''}`}>{formatINR(p)}</span>
+/** Money in rupees. `compact` drops “.00” for whole rupees (menus); bills always show paise. */
+export const Money = ({ p, className, compact }: { p: number; className?: string; compact?: boolean }) => <span className={`nowrap ${className ?? ''}`}>{compact && p % 100 === 0 ? formatINR(p).slice(0, -3) : formatINR(p)}</span>
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return <div className="row muted" style={{ padding: '1.5rem' }} role="status"><span className="spinner" /> {label}</div>
@@ -178,7 +179,8 @@ const STATUS_TONE: Record<string, string> = {
   available: 'ok', occupied: 'info', billing: 'gold', cleaning: '', inactive: '', needs_review: 'bad', printed: 'ok',
 }
 export function Status({ s }: { s: string }) {
-  return <span className={`badge ${STATUS_TONE[s] ?? ''}`}>{s.replace(/_/g, ' ')}</span>
+  const text = s.replace(/_/g, ' ')
+  return <span className={`badge ${STATUS_TONE[s] ?? ''}`}>{text.charAt(0).toUpperCase() + text.slice(1)}</span>
 }
 
 export function VegDot({ veg }: { veg: boolean }) {

@@ -1,7 +1,7 @@
 {
   "name": "biryani-shiz-os",
   "private": true,
-  "version": "6.0.1",
+  "version": "6.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/gabarito": "^5.3.1",
     "@supabase/supabase-js": "^2.120.1",
     "firebase": "^13.5.1",
     "qrcode": "^1.5.4",

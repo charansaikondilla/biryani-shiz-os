@@ -4,7 +4,7 @@ import { api, demo, requestId } from '../../data'
 import type { Menu, Order } from '../../data/types'
 import { DomainError } from '../../domain/states'
 import { Banners, TopBar } from '../../app/shell'
-import { ErrorBox, Loading, LiveState, Modal, Money, Status, errorText, fmtTime, useAction, useLive } from '../../components/ui'
+import { ErrorBox, Loading, LiveState, Modal, Money, Status, VegDot, errorText, fmtTime, useAction, useLive } from '../../components/ui'
 import { CartSummary, MenuPicker, cartCount, cartLines, cartTotal, type Cart } from '../menu/MenuPicker'
 
 const MENU_CACHE = 'bsos-menu-cache'
@@ -25,38 +25,103 @@ export function useMenu() {
   return live
 }
 
+/** Original illustration: a sealed dum handi with steam — the one subject of the opening. */
+export function HandiArt() {
+  return (
+    <svg viewBox="0 0 520 520" role="img" aria-label="A copper dum handi sealed with dough, steam rising">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="62%" r="50%"><stop offset="0" stopColor="#f0a830" stopOpacity=".35" /><stop offset="1" stopColor="#f0a830" stopOpacity="0" /></radialGradient>
+        <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stopColor="#7a3f16" /><stop offset=".45" stopColor="#c8742c" /><stop offset=".7" stopColor="#a65a20" /><stop offset="1" stopColor="#5e2f10" /></linearGradient>
+        <linearGradient id="lid" x1="0" x2="1"><stop offset="0" stopColor="#6b3814" /><stop offset=".5" stopColor="#b8692a" /><stop offset="1" stopColor="#5a2c0e" /></linearGradient>
+        <linearGradient id="dough" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#f5e3c0" /><stop offset="1" stopColor="#d9bb86" /></linearGradient>
+      </defs>
+      <circle cx="260" cy="320" r="250" fill="url(#glow)" />
+      <g className="steam" fill="none" stroke="#f3ecdf" strokeWidth="7" strokeLinecap="round">
+        <path d="M200 150c-18-26 18-40 0-70" /><path d="M260 140c-18-26 18-40 0-76" /><path d="M320 150c-18-26 18-40 0-70" />
+      </g>
+      <ellipse cx="260" cy="452" rx="170" ry="22" fill="#000" opacity=".35" />
+      <path d="M92 300c0 92 76 152 168 152s168-60 168-152z" fill="url(#pot)" />
+      <path d="M118 330c26 54 78 86 142 86" stroke="#f0c27a" strokeOpacity=".35" strokeWidth="6" fill="none" strokeLinecap="round" />
+      <rect x="78" y="282" width="364" height="30" rx="15" fill="url(#dough)" />
+      <path d="M100 282c20-6 40 6 60 0s40 6 60 0 40 6 60 0 40 6 60 0 40 6 60 0 30 4 40 0" stroke="#c9a46a" strokeWidth="3" fill="none" />
+      <path d="M118 282c0-52 64-86 142-86s142 34 142 86z" fill="url(#lid)" />
+      <ellipse cx="260" cy="196" rx="26" ry="12" fill="#4a250c" />
+      <rect x="248" y="170" width="24" height="28" rx="10" fill="#8a4a1c" />
+      <g fill="#4cb873"><path d="M392 404c30-10 52 4 62 22-28 6-50-2-62-22z" /><path d="M120 418c-26-14-50-4-62 12 26 10 48 6 62-12z" /></g>
+      <g fill="#f5e7c8"><ellipse cx="420" cy="440" rx="9" ry="4" transform="rotate(-20 420 440)" /><ellipse cx="438" cy="452" rx="9" ry="4" /><ellipse cx="86" cy="446" rx="9" ry="4" transform="rotate(25 86 446)" /><ellipse cx="104" cy="456" rx="9" ry="4" /></g>
+      <g fill="#f0a830"><ellipse cx="402" cy="456" rx="9" ry="4" transform="rotate(10 402 456)" /><ellipse cx="70" cy="458" rx="9" ry="4" /></g>
+    </svg>
+  )
+}
+
 export function HomePage() {
+  const menu = useMenu()
+  const featured = (menu.data?.items ?? []).filter((i) => i.available).slice(0, 4)
   return (
     <>
       <Banners />
-      <TopBar />
-      <main className="page">
-        <section className="hero stack lg">
-          <span className="badge gold" style={{ alignSelf: 'flex-start' }}>Dum cooked · Hyderabad style</span>
-          <h1 className="serif">Biryani worth<br /><span className="gold">coming back for.</span></h1>
-          <p className="muted" style={{ maxWidth: 520 }}>Order for pickup, scan your table QR to order in, and join the club from any paid bill — 5% off every visit and a free Chicken Dum Biryani when you visit 4 times in a month.</p>
-          <div className="row">
-            <Link className="btn btn-gold btn-lg" to="/menu">Order now</Link>
-            <Link className="btn btn-lg" to="/membership">My membership</Link>
+      <TopBar right={<><Link className="btn btn-sm btn-ghost" to="/membership">Club card</Link><Link className="btn btn-sm btn-gold" to="/menu">Order</Link></>} />
+      <main className="page" style={{ paddingBottom: '2rem' }}>
+        <section className="hero">
+          <div className="stack lg">
+            <h1>Dum biryani, <span>sealed and slow&#8209;cooked.</span></h1>
+            <p className="lede">Order ahead for pickup or scan the code on your table. Club members save 5% on every visit.</p>
+            <div className="row">
+              <Link className="btn btn-gold btn-lg" to="/menu">Order for pickup</Link>
+              <Link className="btn btn-lg" to="/membership">Join the club</Link>
+            </div>
+          </div>
+          <div className="art"><HandiArt /></div>
+        </section>
+
+        <section className="section">
+          <h2>Three ways to order</h2>
+          <div className="steps">
+            <div className="stack"><span className="n">1</span><h3>Pickup</h3><p className="muted">Pick dishes on your phone, pay online and collect when your token shows on the screen.</p><Link to="/menu">Open the menu</Link></div>
+            <div className="stack"><span className="n">2</span><h3>At your table</h3><p className="muted">Scan the code on the table. Your waiter confirms the order and it goes straight to the kitchen.</p></div>
+            <div className="stack"><span className="n">3</span><h3>At the kiosk</h3><p className="muted">Order and pay at the counter screen, then watch for your token number.</p></div>
           </div>
         </section>
-        <div className="sep" />
-        <h2>Screens</h2>
-        <p className="muted small">Each role has its own screen. Staff screens require sign-in; permissions are enforced on the server.</p>
-        <div className="grid cols-3">
-          {[
-            ['/menu', 'Customer menu', 'Browse, cart, pickup and dine-in ordering'],
-            ['/membership', 'Membership', 'Card, stamps, vouchers, inbox'],
-            ['/login', 'Staff sign-in', 'Owner, manager, waiter, orders, cashier, kitchen'],
-            ['/kiosk', 'Kiosk', 'Self-order and prepay (device mode)'],
-            ['/display/tokens', 'Token display (TV)', 'Preparing / ready tokens, no personal data'],
-          ].map(([to, t, d]) => (
-            <Link key={to} to={to} className="card click" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <h3>{t}</h3><p className="small muted">{d}</p><span className="tiny gold mono">#{to}</span>
-            </Link>
-          ))}
-        </div>
-        <p className="tiny muted" style={{ marginTop: '2rem' }}>Biryani Shiz OS v6.0 · <Link to="/privacy">Privacy &amp; membership terms</Link></p>
+
+        <section className="section">
+          <div className="row between"><h2 style={{ margin: 0 }}>From the pot today</h2><Link to="/menu">Full menu</Link></div>
+          {menu.loading && !menu.data ? <div className="dish-row"><div className="skeleton" /><div className="skeleton" /></div> : featured.length === 0 ? <p className="muted">The menu will appear here once the kitchen publishes it.</p> : (
+            <div className="dish-row">
+              {featured.map((d) => (
+                <Link key={d.id} to="/menu" className="dish" style={{ color: 'inherit', textDecoration: 'none' }}>
+                  <span className="emoji" aria-hidden="true">{d.emoji}</span>
+                  <span className="stack grow" style={{ gap: '.1rem' }}>
+                    <span className="row nw" style={{ gap: '.4rem' }}><VegDot veg={d.veg} /><b>{d.name}</b></span>
+                    <span className="small muted">{d.description}</span>
+                  </span>
+                  <Money p={d.pricePaise} className="gold" compact />
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="section">
+          <div className="club-band">
+            <div className="stack">
+              <h2>Four visits in a month, one biryani on us.</h2>
+              <p>Scan the code on any paid bill, add your name and number, and you're in. No OTP. Show your card for 5% off, and a free Chicken Dum Biryani lands after a month with four visits.</p>
+              <div><Link className="btn btn-lg" to="/membership">See my card</Link></div>
+            </div>
+            <div className="stamps" aria-label="Example: three of four stamps collected">
+              {[1, 2, 3, 4].map((n) => <div key={n} className={`stamp ${n <= 3 ? 'on' : ''}`} style={{ width: 64, height: 64, fontSize: '1.3rem' }}>{n <= 3 ? '★' : n}</div>)}
+            </div>
+          </div>
+        </section>
+
+        <footer className="footer">
+          <span>Biryani Shiz</span>
+          <span className="row" style={{ gap: '1.2rem' }}>
+            <Link to="/privacy">Privacy and club terms</Link>
+            <Link to="/links">Screens and links</Link>
+            <Link to="/login">Staff sign-in</Link>
+          </span>
+        </footer>
       </main>
     </>
   )
@@ -96,38 +161,50 @@ export function MenuPage() {
     }
   }
 
+  const checkoutBody = !menu.data ? null : (
+    <div className="stack">
+      {priceMsg && <div className="alert warn">{priceMsg}</div>}
+      <CartSummary menu={menu.data} cart={cart} setCart={setCart} />
+      {cartCount(cart) > 0 && (
+        <>
+          <label className="field">Your name, for the pickup call
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="given-name" />
+          </label>
+          <p className="small muted">{tableCode ? 'Your waiter confirms the order before it goes to the kitchen. You pay after your meal.' : 'Pickup orders are paid in advance. The kitchen starts as soon as the payment is confirmed.'}</p>
+          <button className="btn-gold btn-lg" disabled={busy || !name.trim() || (!!tableCode && !(table?.active && table.hasOpenSession))} onClick={() => { setPriceMsg(null); submit() }}>
+            {tableCode ? 'Send to waiter' : 'Place order and pay'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+
   return (
     <>
       <Banners />
-      <TopBar title={tableCode ? (table ? `Table ${table.label}` : 'Table') : 'Pickup order'} right={<Link className="btn btn-sm" to="/membership">Club</Link>} />
+      <TopBar title={tableCode ? (table ? `Table ${table.label}` : 'Table') : 'Pickup'} right={<Link className="btn btn-sm btn-ghost" to="/membership">Club card</Link>} />
       <main className="page">
-        {tableCode && table === null && <ErrorBox text="This table QR is not recognised. Please ask our staff." />}
-        {table && !table.active && <ErrorBox text="This table is not taking orders right now." />}
-        {table && table.active && !table.hasOpenSession && <div className="alert warn" style={{ marginBottom: '.8rem' }}>Please ask your waiter to open your table — then you can order from here. You can browse the menu meanwhile.</div>}
-        <LiveState live={menu}>{(m) => <MenuPicker menu={m} cart={cart} setCart={setCart} />}</LiveState>
+        {tableCode && table === null && <ErrorBox text="This table code isn't recognised. Please ask a member of staff." />}
+        {table && !table.active && <ErrorBox text="This table isn't taking orders right now." />}
+        {table && table.active && !table.hasOpenSession && <div className="alert warn" style={{ marginBottom: '.8rem' }}>Ask your waiter to open table {table.label}. You can browse the menu while you wait.</div>}
+        <div className="menu-layout">
+          <div className="stack">
+            <h1 style={{ margin: '.2rem 0 0' }}>{tableCode && table ? `Table ${table.label}` : 'Order for pickup'}</h1>
+            <LiveState live={menu}>{(m) => <MenuPicker menu={m} cart={cart} setCart={setCart} />}</LiveState>
+          </div>
+          <aside className="side-cart card stack" aria-label="Your order">
+            <h2 style={{ margin: 0 }}>Your order</h2>
+            {checkoutBody}
+          </aside>
+        </div>
       </main>
       {cartCount(cart) > 0 && menu.data && (
-        <div className="cart-bar"><div className="inner row between nw">
-          <span><b>{cartCount(cart)} item(s)</b> · <Money p={cartTotal(cart, menu.data)} /></span>
-          <button className="btn-gold btn-lg" onClick={() => setCheckout(true)}>View cart</button>
+        <div className="cart-bar desktop-hide"><div className="inner row between nw">
+          <span><b>{cartCount(cart)} item{cartCount(cart) > 1 ? 's' : ''}</b> · <Money p={cartTotal(cart, menu.data)} /></span>
+          <button className="btn-gold btn-lg" onClick={() => setCheckout(true)}>View order</button>
         </div></div>
       )}
-      {checkout && menu.data && (
-        <Modal title="Your order" onClose={() => setCheckout(false)}>
-          <div className="stack">
-            {priceMsg && <div className="alert warn">{priceMsg}</div>}
-            <CartSummary menu={menu.data} cart={cart} setCart={setCart} />
-            <label className="field">Your name (for the token call-out)
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="given-name" />
-            </label>
-            {!tableCode && <div className="alert info small">Pickup orders are prepaid. You'll pay on the next screen; the kitchen starts once payment is verified.</div>}
-            {tableCode && <div className="alert info small">Your waiter confirms the order before it goes to the kitchen. Pay after your meal.</div>}
-            <button className="btn-gold btn-lg" disabled={busy || !name.trim() || cartCount(cart) === 0 || (!!tableCode && !(table?.active && table.hasOpenSession))} onClick={() => { setPriceMsg(null); submit() }}>
-              {tableCode ? 'Send to waiter' : 'Place order & pay'}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {checkout && menu.data && <Modal title="Your order" onClose={() => setCheckout(false)}>{checkoutBody}</Modal>}
     </>
   )
 }

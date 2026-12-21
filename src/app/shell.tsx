@@ -40,10 +40,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function Logo() {
   return (
     <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#141414" stroke="#6b5620" />
-      <path d="M12 34h40a20 20 0 0 1-40 0z" fill="#d4a63a" />
-      <path d="M22 28c0-6 4-10 10-12 6 2 10 6 10 12" fill="none" stroke="#d4a63a" strokeWidth="3" strokeLinecap="round" />
+      <rect width="64" height="64" rx="16" fill="#2a1d14" />
+      <path d="M14 30h36c0 11-8 19-18 19S14 41 14 30z" fill="#f0a830" />
+      <path d="M11 30h42" stroke="#f3ecdf" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M25 22c0-3 2-4 2-7M32 22c0-3 2-4 2-7M39 22c0-3 2-4 2-7" stroke="#f3ecdf" strokeWidth="2.5" strokeLinecap="round" fill="none" opacity=".75" />
     </svg>
+  )
+}
+
+/** Sets the colour ground for the current screen: guest (customers), work (staff), kds (kitchen/TV). */
+export function useTheme(theme: 'guest' | 'work' | 'kds') {
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+}
+
+export interface NavItem<T extends string> { id: T; label: string; group?: string }
+/** Staff workspace: sidebar on laptops, scrollable top strip on phones. */
+export function Workspace<T extends string>({ title, nav, value, onChange, children }: { title: string; nav: NavItem<T>[]; value: T; onChange: (v: T) => void; children: ReactNode }) {
+  useTheme('work')
+  let lastGroup: string | undefined
+  return (
+    <>
+      <Banners />
+      <TopBar title={title} wide />
+      <div className="ws">
+        <nav className="ws-side" aria-label={`${title} sections`}>
+          {nav.map((n) => {
+            const head = n.group && n.group !== lastGroup ? <div className="grp" key={`g-${n.group}`}>{n.group}</div> : null
+            lastGroup = n.group ?? lastGroup
+            return [head, <button key={n.id} className={value === n.id ? 'active' : ''} aria-current={value === n.id ? 'page' : undefined} onClick={() => { onChange(n.id); window.scrollTo({ top: 0 }) }}>{n.label}</button>]
+          })}
+        </nav>
+        <main className="ws-main">{children}</main>
+      </div>
+    </>
   )
 }
 
@@ -53,7 +82,7 @@ export function Banners() {
     <>
       {demo && (
         <div className="banner demo">
-          <b>Demo mode</b> — data is stored only in this browser (fictional fixtures). Connect Supabase for the real shared backend.{' '}
+          <span><b>Demo mode.</b> Sample data lives in this browser only; screens in other tabs of this browser stay in sync. Connect Supabase to sync every device.</span>
           <ConfirmButton className="btn-sm btn-ghost" confirmText="Tap again to erase demo data" onConfirm={() => demo!.resetDemo()}>Reset demo</ConfirmButton>
         </div>
       )}
@@ -69,12 +98,12 @@ export function TopBar({ title, wide, right }: { title?: string; wide?: boolean;
     <header className={`topbar ${wide ? 'wide' : ''}`}>
       <div className="inner">
         <Link to="/" className="brand"><Logo /><span>BIRYANI <b>SHIZ</b></span></Link>
-        {title && <span className="muted small" style={{ borderLeft: '1px solid var(--line)', paddingLeft: '.8rem' }}>{title}</span>}
+        {title && <span className="crumb">{title}</span>}
         <span className="grow" />
         {right}
         {staff && (
           <div className="row nw">
-            <span className="small muted" title={staff.email}>{staff.name} · <span className="gold">{ROLE_LABEL[staff.role]}</span></span>
+            <span className="small muted hide-sm" title={staff.email}>{staff.name} · {ROLE_LABEL[staff.role]}</span>
             <button className="btn-sm" onClick={async () => { await api.signOut(); nav('/login') }}>Sign out</button>
           </div>
         )}

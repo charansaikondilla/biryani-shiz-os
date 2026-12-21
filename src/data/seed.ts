@@ -44,11 +44,16 @@ export const SEED_TABLES: Table[] = zones.map((zone, i) => ({
 }))
 
 export const SEED_STAFF: StaffProfile[] = [
-  { id: 'stf-owner', name: 'Owner (demo)', role: 'owner', branchId: BRANCH_ID, active: true, email: 'owner@example.test' },
-  { id: 'stf-manager', name: 'Ravi — Manager', role: 'manager', branchId: BRANCH_ID, active: true, email: 'manager@example.test' },
-  { id: 'stf-waiter1', name: 'Imran — Waiter', role: 'waiter', branchId: BRANCH_ID, active: true, email: 'waiter1@example.test' },
-  { id: 'stf-waiter2', name: 'Sana — Waiter', role: 'waiter', branchId: BRANCH_ID, active: true, email: 'waiter2@example.test' },
-  { id: 'stf-orders', name: 'Kiran — Orders', role: 'order_exec', branchId: BRANCH_ID, active: true, email: 'orders@example.test' },
-  { id: 'stf-cashier', name: 'Meena — Cashier', role: 'cashier', branchId: BRANCH_ID, active: true, email: 'cashier@example.test' },
-  { id: 'stf-kitchen', name: 'Chef Yusuf — Kitchen', role: 'kitchen', branchId: BRANCH_ID, active: true, email: 'kitchen@example.test' },
+  { id: 'stf-owner', name: 'Owner (demo)', role: 'owner', branchId: BRANCH_ID, active: true, email: 'owner@biryanishiz.demo' },
+  { id: 'stf-manager', name: 'Ravi — Manager', role: 'manager', branchId: BRANCH_ID, active: true, email: 'manager@biryanishiz.demo' },
+  { id: 'stf-waiter1', name: 'Imran — Waiter', role: 'waiter', branchId: BRANCH_ID, active: true, email: 'waiter1@biryanishiz.demo' },
+  { id: 'stf-waiter2', name: 'Sana — Waiter', role: 'waiter', branchId: BRANCH_ID, active: true, email: 'waiter2@biryanishiz.demo' },
+  { id: 'stf-orders', name: 'Kiran — Orders', role: 'order_exec', branchId: BRANCH_ID, active: true, email: 'orders@biryanishiz.demo' },
+  { id: 'stf-cashier', name: 'Meena — Cashier', role: 'cashier', branchId: BRANCH_ID, active: true, email: 'cashier@biryanishiz.demo' },
+  { id: 'stf-kitchen', name: 'Chef Yusuf — Kitchen', role: 'kitchen', branchId: BRANCH_ID, active: true, email: 'kitchen@biryanishiz.demo' },
 ]
+
+/** Demo-mode sign-in PINs. Public on purpose: Demo mode holds fictional data in one browser and is not a security boundary. */
+export const DEMO_PINS: Record<string, string> = {
+  'stf-owner': '2580', 'stf-manager': '3690', 'stf-waiter1': '1470', 'stf-waiter2': '1471', 'stf-orders': '4826', 'stf-cashier': '7531', 'stf-kitchen': '8642',
+}

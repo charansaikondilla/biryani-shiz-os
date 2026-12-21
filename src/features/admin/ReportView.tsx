@@ -12,7 +12,7 @@ export function ReportView({ defaultDays = 7, showCost = true }: { defaultDays?:
   return (
     <div className="stack lg">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>Sales · {from} → {to}</h2>
+        <div><h1 style={{ margin: 0 }}>{days === 1 ? 'Sales today' : `Sales, last ${days} days`}</h1><span className="small muted">{from} to {to}, paid bills only</span></div>
         <div className="tabs">{[1, 7, 30].map((d) => <button key={d} className={days === d ? 'active' : ''} onClick={() => setDays(d)}>{d === 1 ? 'Today' : `${d} days`}</button>)}</div>
       </div>
       <LiveState live={live}>

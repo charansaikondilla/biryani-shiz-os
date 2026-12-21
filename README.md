@@ -57,4 +57,4 @@ push to `main`. Enable it once: **Settings → Pages → Source: GitHub Actions*
 | `#/kiosk`, `#/display/tokens` | Device modes |
 
 See `BUILD_STATUS.md` for verified requirements, test evidence and open launch blockers,
-`SECURITY.md` for the security design and `SCALABILITY.md` for capacity and scaling.
+`GUIDE.md` for every link, demo sign-in and role workflow, `SECURITY.md` for the security design and `SCALABILITY.md` for capacity and scaling.

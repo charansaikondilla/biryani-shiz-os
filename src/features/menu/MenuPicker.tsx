@@ -15,7 +15,7 @@ export function cartCount(cart: Cart) {
 }
 
 export function QtyControl({ qty, onChange, label }: { qty: number; onChange: (q: number) => void; label: string }) {
-  if (qty === 0) return <button className="btn-sm btn-gold" onClick={() => onChange(1)} aria-label={`Add ${label}`}>ADD</button>
+  if (qty === 0) return <button className="btn-sm btn-gold" onClick={() => onChange(1)} aria-label={`Add ${label}`}>Add</button>
   return (
     <span className="qty">
       <button onClick={() => onChange(qty - 1)} aria-label={`Remove one ${label}`}>−</button>
@@ -38,7 +38,7 @@ export function MenuPicker({ menu, cart, setCart, compact, large }: { menu: Menu
     <div className="stack">
       <div className="cat-strip stack" style={compact ? { position: 'static' } : undefined}>
         <div className="row nw">
-          <input type="search" placeholder="Search biryani, kebab, lassi…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search menu" />
+          <input type="search" placeholder="Search the menu" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search menu" />
           <label className="check nowrap"><input type="checkbox" checked={vegOnly} onChange={(e) => setVegOnly(e.target.checked)} /> Veg</label>
         </div>
         <div className="tabs">
@@ -47,7 +47,7 @@ export function MenuPicker({ menu, cart, setCart, compact, large }: { menu: Menu
         </div>
       </div>
       {items.length === 0 && <div className="empty">No dishes match. Try another search.</div>}
-      <div className={`grid ${compact ? 'cols-3' : 'cols-2'}`}>
+      <div className={`grid ${compact ? 'cols-3' : 'cols-2'}`} style={compact ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))' }}>
         {items.map((it) => (
           <div key={it.id} className="card tight menu-item" style={{ opacity: it.available ? 1 : 0.55, padding: large ? '1rem' : undefined }}>
             <div className="emoji" aria-hidden="true" style={large ? { width: 72, height: 72, fontSize: '2.6rem' } : undefined}>{it.emoji}</div>
@@ -56,8 +56,8 @@ export function MenuPicker({ menu, cart, setCart, compact, large }: { menu: Menu
               {!compact && <span className="small muted">{it.description}</span>}
               {it.allergens.length > 0 && !compact && <span className="tiny muted">Contains: {it.allergens.join(', ')}</span>}
               <div className="row between">
-                <Money p={it.pricePaise} className="gold" />
-                {it.available ? <QtyControl qty={cart[it.id]?.qty ?? 0} onChange={(n) => setQty(it, n)} label={it.name} /> : <span className="badge">Sold out</span>}
+                <Money p={it.pricePaise} className="gold" compact />
+                {it.available ? <QtyControl qty={cart[it.id]?.qty ?? 0} onChange={(n) => setQty(it, n)} label={it.name} /> : <span className="small muted">Sold out today</span>}
               </div>
             </div>
           </div>
@@ -69,7 +69,7 @@ export function MenuPicker({ menu, cart, setCart, compact, large }: { menu: Menu
 
 export function CartSummary({ menu, cart, setCart, allowNotes = true }: { menu: Menu; cart: Cart; setCart: (c: Cart) => void; allowNotes?: boolean }) {
   const lines = Object.entries(cart).filter(([, v]) => v.qty > 0)
-  if (!lines.length) return <div className="empty">Your cart is empty.</div>
+  if (!lines.length) return <p className="muted">Add dishes from the menu and they'll show here.</p>
   return (
     <div className="stack">
       {lines.map(([id, v]) => {

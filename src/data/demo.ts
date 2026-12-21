@@ -10,7 +10,7 @@ import type {
   Member, Menu, NewOrderLine, Order, OrderItem, OrderSource, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule,
   Role, StaffProfile, Station, Table, TableSession, TableState, Voucher,
 } from './types'
-import { BRANCH_ID, SEED_CATEGORIES, SEED_ITEMS, SEED_STAFF, SEED_TABLES } from './seed'
+import { BRANCH_ID, DEMO_PINS, SEED_CATEGORIES, SEED_ITEMS, SEED_STAFF, SEED_TABLES } from './seed'
 import { DomainError, assertTransition, canKot, canOrder, type KotStatus, type OrderStatus } from '../domain/states'
 import { can, type Permission } from '../domain/permissions'
 import { calculateBill, settlementOf } from '../domain/billing'
@@ -92,6 +92,7 @@ export class DemoApi implements Api {
   constructor() {
     const raw = safeGet(KEY)
     this.db = raw ? { ...fresh(), ...JSON.parse(raw) } : fresh()
+    for (const st of this.db.staff) if (st.email?.endsWith('@example.test')) st.email = st.email.replace('@example.test', '@biryanishiz.demo')
     try {
       this.channel = new BroadcastChannel('bsos-demo')
       this.channel.onmessage = () => this.reload()
@@ -161,9 +162,10 @@ export class DemoApi implements Api {
     this.save()
     return s
   }
-  async signInStaff(email: string) {
-    const s = this.db.staff.find((x) => x.email?.toLowerCase() === email.trim().toLowerCase() && x.active)
-    if (!s) throw new DomainError('UNAUTHORIZED', 'In Demo mode, pick a staff profile instead of a password')
+  async signInStaff(email: string, password: string) {
+    const s = this.db.staff.find((x) => x.email?.toLowerCase() === email.trim().toLowerCase())
+    if (!s || DEMO_PINS[s.id] === undefined || DEMO_PINS[s.id] !== password.trim()) throw new DomainError('UNAUTHORIZED', 'Email or PIN is not right')
+    if (!s.active) throw new DomainError('FORBIDDEN', 'This account is suspended')
     return this.demoSignIn(s.id)
   }
   async signOut() { safeSet(STAFF_KEY, null); this.listeners.forEach((l) => l()) }

@@ -166,6 +166,12 @@ describe('dine-in → KOT → bill → payment → membership → reward', () =>
     await expect(api.setRewardRule({ memberDiscountBp: 500, visitsRequired: 4, minBillPaise: 30000, rewardItemName: 'X', voucherValidDays: 30, effectiveAt: '2020-01-01T00:00:00Z' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('demo credentials: correct PIN signs in, wrong PIN is refused', async () => {
+    await expect(api.signInStaff('owner@biryanishiz.demo', '0000')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    const s = await api.signInStaff('OWNER@biryanishiz.demo', '2580')
+    expect(s.role).toBe('owner')
+  })
+
   it('suspended staff are blocked immediately', async () => {
     await as('stf-owner')
     await api.setStaffActive('stf-waiter2', false)

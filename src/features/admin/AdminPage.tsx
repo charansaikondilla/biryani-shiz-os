@@ -4,36 +4,45 @@ import type { AdminMenuItem, Role, Station, Table } from '../../data/types'
 import { formatINR, rupeesToPaise } from '../../domain/money'
 import { ROLE_LABEL } from '../../domain/permissions'
 import { istMonth, previousMonth } from '../../domain/time'
-import { Banners, TopBar, useAuth } from '../../app/shell'
-import { ConfirmButton, Empty, ErrorBox, LiveState, Modal, Money, QR, Status, Tabs, VegDot, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
+import { Workspace, useAuth, type NavItem } from '../../app/shell'
+import { ScreenLinks } from '../customer/LinksPage'
+import { ConfirmButton, Empty, ErrorBox, LiveState, Modal, Money, QR, Status, VegDot, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
 import { useEffect } from 'react'
 import type { Member } from '../../data/types'
 import { ReportView } from './ReportView'
 
-type Tab = 'dash' | 'menu' | 'tables' | 'staff' | 'rewards' | 'members' | 'campaigns' | 'audit' | 'security'
+type Tab = 'dash' | 'menu' | 'tables' | 'staff' | 'rewards' | 'members' | 'campaigns' | 'devices' | 'audit' | 'security'
+
+const NAV: NavItem<Tab>[] = [
+  { id: 'dash', label: 'Sales today', group: 'Business' },
+  { id: 'menu', label: 'Menu and prices', group: 'Business' },
+  { id: 'tables', label: 'Tables and QR codes', group: 'Business' },
+  { id: 'staff', label: 'Staff and roles', group: 'People' },
+  { id: 'members', label: 'Club members', group: 'People' },
+  { id: 'rewards', label: 'Rewards', group: 'Club' },
+  { id: 'campaigns', label: 'Messages', group: 'Club' },
+  { id: 'devices', label: 'Screens and links', group: 'Setup' },
+  { id: 'audit', label: 'Activity log', group: 'Setup' },
+  { id: 'security', label: 'Security', group: 'Setup' },
+]
 
 export function AdminPage() {
   const [tab, setTab] = useState<Tab>('dash')
   return (
-    <>
-      <Banners />
-      <TopBar title="Owner" />
-      <main className="page stack lg">
-        <Tabs value={tab} onChange={setTab} items={[
-          { id: 'dash', label: 'Dashboard' }, { id: 'menu', label: 'Menu & prices' }, { id: 'tables', label: 'Tables & QR' }, { id: 'staff', label: 'Staff' },
-          { id: 'rewards', label: 'Rewards' }, { id: 'members', label: 'Members' }, { id: 'campaigns', label: 'Campaigns' }, { id: 'audit', label: 'Audit log' }, { id: 'security', label: 'Security' },
-        ]} />
+    <Workspace title="Owner" nav={NAV} value={tab} onChange={setTab}>
+      <div className="stack lg">
         {tab === 'dash' && <ReportView />}
         {tab === 'menu' && <MenuAdmin />}
-        {tab === 'tables' && <TablesAdmin />}
-        {tab === 'staff' && <StaffAdmin />}
-        {tab === 'rewards' && <RewardsAdmin />}
-        {tab === 'members' && <MembersAdmin />}
-        {tab === 'campaigns' && <CampaignsAdmin />}
-        {tab === 'audit' && <AuditLog />}
+        {tab === 'tables' && <><h1>Tables and QR codes</h1><TablesAdmin /></>}
+        {tab === 'staff' && <><h1>Staff and roles</h1><StaffAdmin /></>}
+        {tab === 'rewards' && <><h1>Rewards</h1><RewardsAdmin /></>}
+        {tab === 'members' && <><h1>Club members</h1><MembersAdmin /></>}
+        {tab === 'campaigns' && <><h1>Messages to members</h1><CampaignsAdmin /></>}
+        {tab === 'devices' && <><div><h1>Screens and links</h1><p className="muted">Scan a code with the device you're setting up. Each screen asks only for the sign-in it needs.</p></div><ScreenLinks /></>}
+        {tab === 'audit' && <><h1>Activity log</h1><AuditLog /></>}
         {tab === 'security' && <SecurityAdmin />}
-      </main>
-    </>
+      </div>
+    </Workspace>
   )
 }
 
@@ -47,7 +56,7 @@ function MenuAdmin() {
   const { busy, run } = useAction()
   return (
     <div className="stack lg">
-      <div className="row between"><h2 style={{ margin: 0 }}>Menu</h2><button className="btn-gold" onClick={() => setEdit({ categoryId: live.data?.categories[0]?.id, taxRateBp: 500, veg: true, station: 'biryani', emoji: '🍛', available: true, published: true, allergens: [] })}>+ New item</button></div>
+      <div className="row between"><h1 style={{ margin: 0 }}>Menu and prices</h1><button className="btn-gold" onClick={() => setEdit({ categoryId: live.data?.categories[0]?.id, taxRateBp: 500, veg: true, station: 'biryani', emoji: '🍛', available: true, published: true, allergens: [] })}>+ New item</button></div>
       <LiveState live={live}>
         {(m) => (
           <>
@@ -151,10 +160,10 @@ function TablesAdmin() {
                 <td><select value={t.assignedWaiterId ?? ''} style={{ minHeight: 34 }} onChange={(e) => run(() => api.updateTable(t.id, { assignedWaiterId: e.target.value || null })).then(live.reload)} aria-label={`Waiter for ${t.label}`}>
                   <option value="">Unassigned</option>{waiters.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></td>
                 <td><Status s={t.active ? 'available' : 'inactive'} /></td>
-                <td className="row nw">
+                <td><div className="row nw">
                   <button className="btn-sm" onClick={() => setQr(t)} disabled={!t.code}>QR</button>
                   <button className="btn-sm" onClick={() => run(() => api.updateTable(t.id, { active: !t.active }), t.active ? 'Deactivated' : 'Reactivated').then(live.reload)}>{t.active ? 'Deactivate' : 'Activate'}</button>
-                </td>
+                </div></td>
               </tr>
             ))}</tbody>
           </table></div>
