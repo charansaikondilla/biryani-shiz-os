@@ -11,6 +11,7 @@ import { minutesSince } from '../../domain/time'
 export function FloorGrid({ tables, selected, onSelect, mineOnly, staffId }: { tables: FloorTable[]; selected?: string | null; onSelect: (t: FloorTable) => void; mineOnly?: boolean; staffId?: string }) {
   const shown = tables.filter((t) => t.active || t.session).filter((t) => !mineOnly || !staffId || t.assignedWaiterId === staffId || t.session)
   const zones = [...new Set(shown.map((t) => t.zone))]
+  if (shown.length === 0) return <div className="empty"><h3>{mineOnly ? 'No tables are assigned to you' : 'No tables yet'}</h3><p className="small">{mineOnly ? 'Untick “My tables” to see the whole floor, or ask the owner to assign tables to you.' : 'The owner adds tables in Owner → Tables and QR codes.'}</p></div>
   return (
     <div className="stack lg">
       {zones.map((z) => (
@@ -137,7 +138,7 @@ export function WaiterPage() {
   const { staff } = useAuth()
   const floor = useLive(() => api.getFloor(), [], 10000)
   const [sel, setSel] = useState<string | null>(null)
-  const [mine, setMine] = useState(true)
+  const [mine, setMine] = useState(staff?.role === 'waiter')
   const table = floor.data?.find((t) => t.id === sel) ?? null
   const ready = floor.data?.filter((t) => t.state === 'ready') ?? []
   return (

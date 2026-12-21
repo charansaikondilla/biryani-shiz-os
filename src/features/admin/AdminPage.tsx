@@ -14,7 +14,7 @@ import { ReportView } from './ReportView'
 type Tab = 'dash' | 'menu' | 'tables' | 'staff' | 'rewards' | 'members' | 'campaigns' | 'devices' | 'audit' | 'security'
 
 const NAV: NavItem<Tab>[] = [
-  { id: 'dash', label: 'Sales today', group: 'Business' },
+  { id: 'dash', label: 'Sales', group: 'Business' },
   { id: 'menu', label: 'Menu and prices', group: 'Business' },
   { id: 'tables', label: 'Tables and QR codes', group: 'Business' },
   { id: 'staff', label: 'Staff and roles', group: 'People' },
