@@ -82,7 +82,7 @@ export function Banners() {
     <>
       {demo && (
         <div className="banner demo">
-          <span><b>Demo mode.</b> Sample data lives in this browser only; screens in other tabs of this browser stay in sync. Connect Supabase to sync every device.</span>
+          <span><b>Demo mode.</b> <span className="hide-sm">Sample data lives in this browser only; screens in other tabs of this browser stay in sync. Connect Supabase to sync every device.</span><span className="show-sm">Sample data on this device only.</span></span>
           <ConfirmButton className="btn-sm btn-ghost" confirmText="Tap again to erase demo data" onConfirm={() => demo!.resetDemo()}>Reset demo</ConfirmButton>
         </div>
       )}

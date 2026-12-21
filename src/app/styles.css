@@ -279,4 +279,5 @@ table.t tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 45%, 
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-@media (max-width: 640px) { .hide-sm { display: none; } .crumb { display: none; } }
+@media (max-width: 640px) { .hide-sm { display: none; } .crumb { display: none; } .banner { padding: 0.35rem 0.8rem; font-size: 0.82rem; } }
+@media (min-width: 641px) { .show-sm { display: none; } }

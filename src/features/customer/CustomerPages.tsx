@@ -30,12 +30,12 @@ export function HandiArt() {
   return (
     <svg viewBox="0 0 520 520" role="img" aria-label="A copper dum handi sealed with dough, steam rising">
       <defs>
-        <radialGradient id="glow" cx="50%" cy="62%" r="50%"><stop offset="0" stopColor="#f0a830" stopOpacity=".35" /><stop offset="1" stopColor="#f0a830" stopOpacity="0" /></radialGradient>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#f0a830" stopOpacity=".35" /><stop offset="1" stopColor="#f0a830" stopOpacity="0" /></radialGradient>
         <linearGradient id="pot" x1="0" x2="1"><stop offset="0" stopColor="#7a3f16" /><stop offset=".45" stopColor="#c8742c" /><stop offset=".7" stopColor="#a65a20" /><stop offset="1" stopColor="#5e2f10" /></linearGradient>
         <linearGradient id="lid" x1="0" x2="1"><stop offset="0" stopColor="#6b3814" /><stop offset=".5" stopColor="#b8692a" /><stop offset="1" stopColor="#5a2c0e" /></linearGradient>
         <linearGradient id="dough" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#f5e3c0" /><stop offset="1" stopColor="#d9bb86" /></linearGradient>
       </defs>
-      <circle cx="260" cy="320" r="250" fill="url(#glow)" />
+      <circle cx="260" cy="300" r="215" fill="url(#glow)" />
       <g className="steam" fill="none" stroke="#f3ecdf" strokeWidth="7" strokeLinecap="round">
         <path d="M200 150c-18-26 18-40 0-70" /><path d="M260 140c-18-26 18-40 0-76" /><path d="M320 150c-18-26 18-40 0-70" />
       </g>
