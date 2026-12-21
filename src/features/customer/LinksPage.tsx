@@ -8,7 +8,7 @@ export const SCREENS: { group: string; items: ScreenLink[] }[] = [
   { group: 'Customers', items: [
     { path: '/', title: 'Restaurant home', who: 'Anyone', device: 'Phone or laptop', signIn: 'None' },
     { path: '/menu', title: 'Menu and pickup order', who: 'Customers ordering ahead', device: 'Phone', signIn: 'None' },
-    { path: '/membership', title: 'Club card, stamps and rewards', who: 'Members', device: 'Phone', signIn: 'Automatic on this phone' },
+    { path: '/membership', title: 'Club card, stamps and rewards', who: 'Members', device: 'Phone', signIn: 'None' },
   ] },
   { group: 'Devices in the restaurant', items: [
     { path: '/kiosk', title: 'Self-order kiosk', who: 'Walk-in customers', device: 'Tablet at the counter', signIn: 'None' },
@@ -25,7 +25,7 @@ export const SCREENS: { group: string; items: ScreenLink[] }[] = [
   ] },
 ]
 
-export const siteBase = () => location.href.split('#')[0]
+export const siteBase = () => location.origin + location.pathname
 export const fullLink = (path: string) => `${siteBase()}#${path}`
 
 export function ScreenLinks({ compact }: { compact?: boolean }) {
@@ -40,7 +40,7 @@ export function ScreenLinks({ compact }: { compact?: boolean }) {
                 {!compact && <QR value={fullLink(s.path)} size={96} label={`QR for ${s.title}`} />}
                 <div className="stack" style={{ gap: '.25rem' }}>
                   <Link to={s.path} style={{ fontWeight: 700, fontSize: '1.05rem' }}>{s.title}</Link>
-                  <span className="small muted">{s.who} · {s.device}{s.signIn !== 'None' && s.signIn !== '—' ? ` · sign in as ${s.signIn}` : ''}</span>
+                  <span className="small muted">{s.who} · {s.device} · {s.signIn === 'None' || s.signIn === '—' ? 'no sign-in' : `sign in as ${s.signIn}`}</span>
                   <span className="link-url">{fullLink(s.path)}</span>
                   <button className="btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => navigator.clipboard?.writeText(fullLink(s.path)).catch(() => {})}>Copy link</button>
                 </div>

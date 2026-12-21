@@ -130,7 +130,7 @@ function ItemEditor({ item, categories, onClose, onSaved }: { item: Partial<Admi
 }
 
 function tableUrl(code: string) {
-  return `${location.href.split('#')[0]}#/t/${code}`
+  return `${location.origin}${location.pathname}#/t/${code}`
 }
 
 function TablesAdmin() {
