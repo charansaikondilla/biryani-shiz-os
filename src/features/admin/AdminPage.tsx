@@ -6,6 +6,7 @@ import { ROLE_LABEL } from '../../domain/permissions'
 import { istMonth, previousMonth } from '../../domain/time'
 import { Workspace, useAuth, type NavItem } from '../../app/shell'
 import { ScreenLinks } from '../customer/LinksPage'
+import { DishTile } from '../../components/art'
 import { ConfirmButton, Empty, ErrorBox, LiveState, Modal, Money, QR, Status, VegDot, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
 import { useEffect } from 'react'
 import type { Member } from '../../data/types'
@@ -67,7 +68,7 @@ function MenuAdmin() {
                   <thead><tr><th>Item</th><th className="num">Price</th><th className="num">Cost</th><th className="num">Margin</th><th>Station</th><th>Available</th><th /></tr></thead>
                   <tbody>{m.items.filter((i) => i.categoryId === c.id).map((i) => (
                     <tr key={i.id}>
-                      <td><span className="row nw" style={{ gap: '.4rem' }}><VegDot veg={i.veg} />{i.emoji} {i.name}{!i.published && <span className="badge">hidden</span>}</span></td>
+                      <td><span className="row nw" style={{ gap: '.6rem' }}><DishTile item={i} size={40} /><VegDot veg={i.veg} />{i.name}{!i.published && <span className="badge">hidden</span>}</span></td>
                       <td className="num"><Money p={i.pricePaise} /></td><td className="num"><Money p={i.costPaise} /></td>
                       <td className="num">{i.pricePaise ? `${Math.round(((i.pricePaise - i.costPaise) / i.pricePaise) * 100)}%` : '—'}</td>
                       <td>{i.station}</td>
@@ -113,7 +114,7 @@ function ItemEditor({ item, categories, onClose, onSaved }: { item: Partial<Admi
           <label className="field">Ingredient cost (₹, owner only)<input inputMode="decimal" value={f.cost} onChange={(e) => set('cost', e.target.value)} /></label>
           <label className="field">Tax rate (basis points, 500 = 5%)<input inputMode="numeric" value={f.taxRateBp ?? 500} onChange={(e) => set('taxRateBp', Number(e.target.value.replace(/\D/g, '') || 0))} /></label>
           <label className="field">Kitchen station<select value={f.station} onChange={(e) => set('station', e.target.value)}>{STATIONS.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className="field">Emoji / icon<input value={f.emoji ?? ''} maxLength={4} onChange={(e) => set('emoji', e.target.value)} /></label>
+          <div className="field">Illustration<span className="row nw" style={{ gap: '.6rem', color: 'var(--ink)' }}><DishTile item={{ name: f.name ?? '', station: f.station }} size={48} /><span className="small muted">Chosen automatically from the dish name and station.</span></span></div>
           <label className="field">Allergens (comma separated)<input value={f.allergensText} onChange={(e) => set('allergensText', e.target.value)} /></label>
         </div>
         <label className="field">Description<textarea value={f.description ?? ''} onChange={(e) => set('description', e.target.value)} /></label>

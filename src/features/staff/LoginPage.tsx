@@ -7,6 +7,7 @@ import { ROLE_HOME, ROLE_LABEL } from '../../domain/permissions'
 import { DomainError } from '../../domain/states'
 import { Banners, TopBar, useAuth } from '../../app/shell'
 import { ErrorBox, errorText } from '../../components/ui'
+import { HandiArt } from '../customer/CustomerPages'
 
 export function LoginPage() {
   const nav = useNavigate()
@@ -55,8 +56,19 @@ export function LoginPage() {
     <>
       <Banners />
       <TopBar title="Staff sign-in" />
-      <main className="page" style={{ maxWidth: 1040 }}>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '1.5rem', alignItems: 'start' }}>
+      <main className="page" style={{ maxWidth: 1180 }}>
+        <div className="login-split">
+          <aside className="login-brand" aria-label="About the staff system">
+            <div style={{ width: 'min(100%, 240px)' }}><HandiArt /></div>
+            <h2>One system for the whole restaurant.</h2>
+            <p>Waiters take orders, the kitchen sees them at once, the cashier bills from the same order and the owner sees every rupee.</p>
+            <ul>
+              <li>Each person signs in with their own account</li>
+              <li>Every screen shows only what that role needs</li>
+              <li>Every price change, refund and cancellation is logged</li>
+            </ul>
+          </aside>
+          <div className="stack lg">
           <form className="card stack" onSubmit={(e) => { e.preventDefault(); go(() => api.signInStaff(email, password)) }}>
             <h1>Staff sign-in</h1>
             <p className="muted">Each person signs in with their own account. The screen you see depends on your role.</p>
@@ -83,6 +95,7 @@ export function LoginPage() {
               </table></div>
             </div>
           )}
+          </div>
         </div>
       </main>
     </>

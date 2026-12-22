@@ -166,6 +166,24 @@ describe('dine-in → KOT → bill → payment → membership → reward', () =>
     await expect(api.setRewardRule({ memberDiscountBp: 500, visitsRequired: 4, minBillPaise: 30000, rewardItemName: 'X', voucherValidDays: 30, effectiveAt: '2020-01-01T00:00:00Z' })).rejects.toMatchObject({ code: 'VALIDATION' })
   })
 
+  it('sample week: only the owner can load it, once; reports reconcile to the paise', async () => {
+    await as('stf-cashier')
+    await expect(api.seedSampleDays(7)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await as('stf-owner')
+    const r = await api.seedSampleDays(7)
+    expect(r.orders).toBeGreaterThan(20)
+    await expect(api.seedSampleDays(7)).rejects.toMatchObject({ code: 'CONFLICT' })
+    const { istDate } = await import('../src/domain/time')
+    const rep = await api.getReport(istDate(Date.now() - 6 * 86400000), istDate())
+    expect(rep.orders).toBe(r.orders)
+    const mix = Object.values(rep.paymentMix).reduce((a, b) => a + b, 0)
+    const invs = await api.listInvoices({ settlement: ['settled'] })
+    const billed = invs.filter((i) => i.settledAt && istDate(i.settledAt) >= rep.from).reduce((a, i) => a + i.totalPaise, 0)
+    expect(mix).toBe(billed) // every rupee billed is accounted for by a payment
+    expect(rep.daily.reduce((a, d) => a + d.salesPaise, 0)).toBe(billed)
+    expect(rep.members).toBeGreaterThanOrEqual(12)
+  })
+
   it('demo credentials: correct PIN signs in, wrong PIN is refused', async () => {
     await expect(api.signInStaff('owner@biryanishiz.demo', '0000')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
     const s = await api.signInStaff('OWNER@biryanishiz.demo', '2580')

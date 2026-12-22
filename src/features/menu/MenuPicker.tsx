@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Menu, NewOrderLine, PublicMenuItem } from '../../data/types'
 import { Money, VegDot } from '../../components/ui'
+import { DishTile } from '../../components/art'
 
 export type Cart = Record<string, { qty: number; note: string }>
 
@@ -46,23 +47,36 @@ export function MenuPicker({ menu, cart, setCart, compact, large }: { menu: Menu
           {menu.categories.map((c) => <button key={c.id} className={cat === c.id ? 'active' : ''} onClick={() => setCat(c.id)}>{c.name}</button>)}
         </div>
       </div>
-      {items.length === 0 && <div className="empty">No dishes match. Try another search.</div>}
-      <div className={`grid ${compact ? 'cols-3' : 'cols-2'}`} style={compact ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))' }}>
-        {items.map((it) => (
-          <div key={it.id} className="card tight menu-item" style={{ opacity: it.available ? 1 : 0.55, padding: large ? '1rem' : undefined }}>
-            <div className="emoji" aria-hidden="true" style={large ? { width: 72, height: 72, fontSize: '2.6rem' } : undefined}>{it.emoji}</div>
-            <div className="grow stack" style={{ gap: '.2rem' }}>
-              <div className="row nw" style={{ gap: '.4rem' }}><VegDot veg={it.veg} /><b>{it.name}</b>{it.spicy && <span title="Spicy" aria-label="Spicy">🌶️</span>}</div>
-              {!compact && <span className="small muted">{it.description}</span>}
-              {it.allergens.length > 0 && !compact && <span className="tiny muted">Contains: {it.allergens.join(', ')}</span>}
-              <div className="row between">
-                <Money p={it.pricePaise} className="gold" compact />
-                {it.available ? <QtyControl qty={cart[it.id]?.qty ?? 0} onChange={(n) => setQty(it, n)} label={it.name} /> : <span className="small muted">Sold out today</span>}
-              </div>
+      {items.length === 0 && <div className="empty"><h3>Nothing matches</h3><p className="small">Try another word, or clear the veg filter.</p></div>}
+      {(cat === 'all' && !q ? menu.categories.filter((c) => items.some((i) => i.categoryId === c.id)) : [null]).map((c) => {
+        const list = c ? items.filter((i) => i.categoryId === c.id) : items
+        return (
+          <section key={c?.id ?? 'flat'} className="stack" style={{ gap: '.7rem' }}>
+            {c && <h2 className="menu-cat">{c.name}<span className="muted small">{list.length} dishes</span></h2>}
+            <div className={`grid ${compact ? 'cols-3' : 'cols-2'}`} style={compact ? undefined : { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))' }}>
+              {list.map((it) => {
+                const qty = cart[it.id]?.qty ?? 0
+                return (
+                  <div key={it.id} className={`menu-card ${qty ? 'in-cart' : ''} ${it.available ? '' : 'sold'}`}>
+                    <DishTile item={it} size={large ? 96 : compact ? 60 : 84} />
+                    <div className="grow stack" style={{ gap: '.25rem' }}>
+                      <div className="row nw" style={{ gap: '.45rem', alignItems: 'flex-start' }}><VegDot veg={it.veg} /><b className="menu-name">{it.name}</b></div>
+                      {!compact && <span className="small muted">{it.description}</span>}
+                      {!compact && (it.spicy || it.allergens.length > 0) && (
+                        <span className="tiny muted">{it.spicy ? 'Spicy' : ''}{it.spicy && it.allergens.length ? ' · ' : ''}{it.allergens.length ? `Contains ${it.allergens.join(', ')}` : ''}</span>
+                      )}
+                      <div className="row between" style={{ marginTop: 'auto' }}>
+                        <Money p={it.pricePaise} className="menu-price" compact />
+                        {it.available ? <QtyControl qty={qty} onChange={(n) => setQty(it, n)} label={it.name} /> : <span className="small muted">Sold out today</span>}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
-          </div>
-        ))}
-      </div>
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -77,7 +91,7 @@ export function CartSummary({ menu, cart, setCart, allowNotes = true }: { menu: 
         if (!it) return <div key={id} className="alert warn">An item in your cart is no longer available.</div>
         return (
           <div key={id} className="stack" style={{ gap: '.3rem', borderBottom: '1px solid var(--line)', paddingBottom: '.5rem' }}>
-            <span className="row nw" style={{ gap: '.45rem', fontWeight: 600 }}><VegDot veg={it.veg} /> {it.name}</span>
+            <span className="row nw" style={{ gap: '.6rem', fontWeight: 600 }}><DishTile item={it} size={40} /><VegDot veg={it.veg} /> {it.name}</span>
             <div className="row between nw">
               <QtyControl qty={v.qty} onChange={(n) => setCart({ ...cart, [id]: { ...v, qty: n } })} label={it.name} />
               <Money p={it.pricePaise * v.qty} />

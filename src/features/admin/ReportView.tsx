@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { api } from '../../data'
+import { api, demo } from '../../data'
+import { DishTile } from '../../components/art'
+import { useAction } from '../../components/ui'
 import { formatINR } from '../../domain/money'
 import { istDate, addDays } from '../../domain/time'
 import { LiveState, Money, useLive } from '../../components/ui'
@@ -9,6 +11,7 @@ export function ReportView({ defaultDays = 7, showCost = true }: { defaultDays?:
   const to = istDate()
   const from = istDate(addDays(Date.now(), -(days - 1)))
   const live = useLive(() => api.getReport(from, to), [from, to], 30000)
+  const { busy, run } = useAction()
   return (
     <div className="stack lg">
       <div className="row between">
@@ -21,7 +24,12 @@ export function ReportView({ defaultDays = 7, showCost = true }: { defaultDays?:
           const margin = r.netSalesPaise - r.foodCostPaise
           return (
             <div className="stack lg">
-              {r.orders === 0 && <div className="alert info">No settled bills in this period yet. Figures appear as bills are paid — nothing here is estimated or sample data.</div>}
+              {r.orders === 0 && (
+                <div className="alert info row between">
+                  <span>No paid bills in this period yet. Figures appear as bills are paid.</span>
+                  {demo && showCost && <button className="btn-sm btn-gold" disabled={busy} onClick={() => run(() => demo!.seedSampleDays(7), 'Sample week loaded').then(() => live.reload())}>Fill with a sample week (demo)</button>}
+                </div>
+              )}
               <div className="grid cols-4">
                 <Kpi l="Gross sales" v={formatINR(r.grossSalesPaise)} />
                 <Kpi l="Discounts" v={formatINR(r.discountsPaise)} />
@@ -38,27 +46,44 @@ export function ReportView({ defaultDays = 7, showCost = true }: { defaultDays?:
               </div>
               {r.daily.length > 0 && (
                 <div className="card">
-                  <h3>Daily sales</h3>
-                  <div role="img" aria-label="Daily sales bar chart" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 160, borderBottom: '1px solid var(--line)' }}>
+                  <div className="row between"><h3 style={{ margin: 0 }}>Daily sales</h3><span className="small muted">Best day <Money p={max} /></span></div>
+                  <div className="day-bars" role="img" aria-label="Daily sales bar chart">
                     {r.daily.map((d) => (
-                      <div key={d.date} title={`${d.date}: ${formatINR(d.salesPaise)} · ${d.orders} bills`} style={{ flex: 1, maxWidth: 48, height: `${(d.salesPaise / max) * 100}%`, minHeight: 2, background: 'var(--gold)', borderRadius: '4px 4px 0 0' }} />
+                      <div key={d.date} className="day-bar" title={`${d.date}: ${formatINR(d.salesPaise)} · ${d.orders} bills`}>
+                        <span className="tiny muted">{formatINR(d.salesPaise).replace(/\.00$/, '').replace('₹', '₹')}</span>
+                        <i style={{ height: `${Math.max(3, (d.salesPaise / max) * 100)}%` }} />
+                        <span className="tiny muted">{new Date(`${d.date}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })}</span>
+                      </div>
                     ))}
                   </div>
-                  <table className="t" style={{ marginTop: '.6rem' }}><thead><tr><th>Date</th><th className="num">Bills</th><th className="num">Sales</th></tr></thead>
-                    <tbody>{r.daily.map((d) => <tr key={d.date}><td>{d.date}</td><td className="num">{d.orders}</td><td className="num"><Money p={d.salesPaise} /></td></tr>)}</tbody></table>
                 </div>
               )}
               <div className="grid cols-2">
-                <div className="card">
-                  <h3>Payment mix</h3>
-                  {Object.keys(r.paymentMix).length === 0 ? <p className="muted small">—</p> : Object.entries(r.paymentMix).map(([k, v]) => <div key={k} className="row between small"><span>{k.replace('_', ' ')}</span><Money p={v} /></div>)}
+                <div className="card stack">
+                  <h3 style={{ margin: 0 }}>How customers paid</h3>
+                  {Object.keys(r.paymentMix).length === 0 ? <p className="muted small">No payments yet.</p> : (() => {
+                    const total = Object.values(r.paymentMix).reduce((x, y) => x + y, 0)
+                    const label: Record<string, string> = { cash: 'Cash', card_terminal: 'Card', upi_gateway: 'UPI / online' }
+                    return Object.entries(r.paymentMix).sort((x, y) => y[1] - x[1]).map(([k, v]) => (
+                      <div key={k} className="stack" style={{ gap: '.25rem' }}>
+                        <div className="row between small"><span>{label[k] ?? k}</span><span><Money p={v} /> · {Math.round((v / total) * 100)}%</span></div>
+                        <div className="bar"><i style={{ width: `${(v / total) * 100}%` }} /></div>
+                      </div>
+                    ))
+                  })()}
                 </div>
-                <div className="card">
-                  <h3>Top items</h3>
-                  {r.topItems.length === 0 ? <p className="muted small">—</p> : (
-                    <table className="t"><thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Revenue</th>{showCost && <th className="num">Cost</th>}</tr></thead>
-                      <tbody>{r.topItems.map((i) => <tr key={i.name}><td>{i.name}</td><td className="num">{i.qty}</td><td className="num"><Money p={i.revenuePaise} /></td>{showCost && <td className="num"><Money p={i.costPaise} /></td>}</tr>)}</tbody></table>
-                  )}
+                <div className="card stack">
+                  <h3 style={{ margin: 0 }}>Best sellers</h3>
+                  {r.topItems.length === 0 ? <p className="muted small">No dishes sold yet.</p> : r.topItems.slice(0, 6).map((i) => (
+                    <div key={i.name} className="row nw" style={{ gap: '.7rem' }}>
+                      <DishTile item={{ name: i.name }} size={40} />
+                      <div className="grow stack" style={{ gap: '.2rem' }}>
+                        <div className="row between small nw"><span className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.name}</span><span className="nowrap">{i.qty} sold · <Money p={i.revenuePaise} /></span></div>
+                        <div className="bar"><i style={{ width: `${(i.revenuePaise / r.topItems[0].revenuePaise) * 100}%` }} /></div>
+                      </div>
+                    </div>
+                  ))}
+                  {showCost && r.topItems.length > 0 && <p className="tiny muted">Cost uses each dish's recipe cost set in Menu and prices (an estimate, not stock usage).</p>}
                 </div>
               </div>
             </div>

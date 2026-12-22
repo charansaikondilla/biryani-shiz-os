@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, demo, requestId } from '../../data'
 import type { Menu, Order } from '../../data/types'
 import { DomainError } from '../../domain/states'
-import { Banners, TopBar } from '../../app/shell'
-import { ErrorBox, Loading, LiveState, Modal, Money, Status, VegDot, errorText, fmtTime, useAction, useLive } from '../../components/ui'
+import { Banners, Logo, TopBar } from '../../app/shell'
+import { DishArt, DishTile, Spice, StepArt, artFor } from '../../components/art'
+import { ErrorBox, Loading, LiveState, Modal, Money, VegDot, errorText, fmtTime, useAction, useLive } from '../../components/ui'
 import { CartSummary, MenuPicker, cartCount, cartLines, cartTotal, type Cart } from '../menu/MenuPicker'
 
 const MENU_CACHE = 'bsos-menu-cache'
@@ -54,9 +55,28 @@ export function HandiArt() {
   )
 }
 
+function KitchenNow() {
+  const board = useLive(() => api.getTokenBoard(), [], 15000)
+  const p = board.data?.preparing.length ?? 0, r = board.data?.ready.length ?? 0
+  if (!board.data) return null
+  return (
+    <Link to="/display/tokens" className="live-pill" aria-live="polite">
+      <span className="pulse" aria-hidden="true" />
+      {p + r === 0 ? 'Kitchen open, the pots are on' : `In the kitchen now: ${p} cooking${r ? ` · ${r} ready for pickup` : ''}`}
+    </Link>
+  )
+}
+
+const STEPS: { step: 'marinate' | 'layer' | 'seal' | 'dum'; title: string; text: string }[] = [
+  { step: 'marinate', title: 'Marinate', text: 'Meat rests overnight in yoghurt, ginger, garlic and whole spices.' },
+  { step: 'layer', title: 'Layer', text: 'Par-cooked basmati goes over it in layers, with saffron milk and fried onions.' },
+  { step: 'seal', title: 'Seal', text: 'The handi lid is sealed with dough so no steam escapes.' },
+  { step: 'dum', title: 'Dum', text: 'It cooks slowly in its own steam until every grain carries the flavour.' },
+]
+
 export function HomePage() {
   const menu = useMenu()
-  const featured = (menu.data?.items ?? []).filter((i) => i.available).slice(0, 4)
+  const featured = (menu.data?.items ?? []).filter((i) => i.available).slice(0, 6)
   return (
     <>
       <Banners />
@@ -70,53 +90,88 @@ export function HomePage() {
               <Link className="btn btn-gold btn-lg" to="/menu">Order for pickup</Link>
               <Link className="btn btn-lg" to="/membership">Join the club</Link>
             </div>
+            <KitchenNow />
           </div>
-          <div className="art"><HandiArt /></div>
+          <div className="art">
+            <HandiArt />
+            <Spice kind="anise" size={54} style={{ position: 'absolute', left: '6%', top: '18%' }} />
+            <Spice kind="cardamom" size={46} style={{ position: 'absolute', right: '4%', top: '30%' }} />
+            <Spice kind="chilli" size={56} style={{ position: 'absolute', left: '2%', bottom: '24%' }} />
+            <Spice kind="bay" size={50} style={{ position: 'absolute', right: '8%', bottom: '14%' }} />
+            <Spice kind="clove" size={34} style={{ position: 'absolute', left: '22%', top: '6%' }} />
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="split-head">
+            <h2>Four steps, about four hours, one pot.</h2>
+            <p className="muted">Dum means breath. The rice and meat cook together in a sealed pot, so the steam and flavour stay inside.</p>
+          </div>
+          <ol className="process">
+            {STEPS.map((s, i) => (
+              <li key={s.step}>
+                <StepArt step={s.step} />
+                <span className="process-n">{i + 1}</span>
+                <h3>{s.title}</h3>
+                <p className="muted">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="section">
+          <div className="row between"><h2 style={{ margin: 0 }}>From the pot today</h2><Link to="/menu" className="btn btn-sm">Full menu</Link></div>
+          {menu.loading && !menu.data ? <div className="dish-grid"><div className="skeleton" style={{ minHeight: 220 }} /><div className="skeleton" style={{ minHeight: 220 }} /></div> : featured.length === 0 ? <p className="muted">The menu appears here once the kitchen publishes it.</p> : (
+            <div className="dish-grid">
+              {featured.map((d) => {
+                const a = artFor(d)
+                return (
+                  <Link key={d.id} to="/menu" className="dish-card">
+                    <span className="dish-card-art"><DishArt kind={a.kind} tint={a.tint} size={132} /></span>
+                    <span className="row between nw" style={{ alignItems: 'flex-start' }}>
+                      <span className="stack" style={{ gap: '.25rem' }}>
+                        <span className="row nw" style={{ gap: '.45rem' }}><VegDot veg={d.veg} /><b>{d.name}</b></span>
+                        <span className="small muted">{d.description}</span>
+                      </span>
+                      <Money p={d.pricePaise} className="gold dish-price" compact />
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
         </section>
 
         <section className="section">
           <h2>Three ways to order</h2>
           <div className="steps">
-            <div className="stack"><span className="n">1</span><h3>Pickup</h3><p className="muted">Pick dishes on your phone, pay online and collect when your token shows on the screen.</p><Link to="/menu">Open the menu</Link></div>
-            <div className="stack"><span className="n">2</span><h3>At your table</h3><p className="muted">Scan the code on the table. Your waiter confirms the order and it goes straight to the kitchen.</p></div>
-            <div className="stack"><span className="n">3</span><h3>At the kiosk</h3><p className="muted">Order and pay at the counter screen, then watch for your token number.</p></div>
+            <div className="way"><span className="n">1</span><div><h3>Pickup</h3><p className="muted">Choose on your phone, pay online and collect when your number lights up on the screen.</p><Link to="/menu">Start a pickup order</Link></div></div>
+            <div className="way"><span className="n">2</span><div><h3>At your table</h3><p className="muted">Scan the code on the table. Your waiter confirms the order and it goes straight to the kitchen.</p></div></div>
+            <div className="way"><span className="n">3</span><div><h3>At the kiosk</h3><p className="muted">Order and pay on the counter screen, then watch for your token.</p></div></div>
           </div>
-        </section>
-
-        <section className="section">
-          <div className="row between"><h2 style={{ margin: 0 }}>From the pot today</h2><Link to="/menu">Full menu</Link></div>
-          {menu.loading && !menu.data ? <div className="dish-row"><div className="skeleton" /><div className="skeleton" /></div> : featured.length === 0 ? <p className="muted">The menu will appear here once the kitchen publishes it.</p> : (
-            <div className="dish-row">
-              {featured.map((d) => (
-                <Link key={d.id} to="/menu" className="dish" style={{ color: 'inherit', textDecoration: 'none' }}>
-                  <span className="emoji" aria-hidden="true">{d.emoji}</span>
-                  <span className="stack grow" style={{ gap: '.1rem' }}>
-                    <span className="row nw" style={{ gap: '.4rem' }}><VegDot veg={d.veg} /><b>{d.name}</b></span>
-                    <span className="small muted">{d.description}</span>
-                  </span>
-                  <Money p={d.pricePaise} className="gold" compact />
-                </Link>
-              ))}
-            </div>
-          )}
         </section>
 
         <section className="section">
           <div className="club-band">
             <div className="stack">
               <h2>Four visits in a month, one biryani on us.</h2>
-              <p>Scan the code on any paid bill, add your name and number, and you're in. No OTP. Show your card for 5% off, and a free Chicken Dum Biryani lands after a month with four visits.</p>
+              <p>Scan the code on any paid bill and add your name and number. No OTP. Show your card for 5% off every time, and a free Chicken Dum Biryani arrives after a month with four visits.</p>
               <div><Link className="btn btn-lg" to="/membership">See my card</Link></div>
             </div>
-            <div className="stamps" aria-label="Example: three of four stamps collected">
-              {[1, 2, 3, 4].map((n) => <div key={n} className={`stamp ${n <= 3 ? 'on' : ''}`} style={{ width: 64, height: 64, fontSize: '1.3rem' }}>{n <= 3 ? '★' : n}</div>)}
+            <div className="member-mock" aria-label="Example club card with three of four stamps">
+              <div className="row between"><span className="brand-mini">Biryani Shiz Club</span><span className="mono">BS7K2Q9P</span></div>
+              <div className="member-mock-name">Your name here</div>
+              <div className="stamps">{[1, 2, 3, 4].map((n) => <div key={n} className={`stamp ${n <= 3 ? 'on' : ''}`}>{n <= 3 ? '★' : n}</div>)}</div>
+              <div className="small">3 of 4 visits this month</div>
             </div>
           </div>
         </section>
 
         <footer className="footer">
-          <span>Biryani Shiz</span>
+          <span className="brand" style={{ fontSize: '1rem' }}><Logo /><span>BIRYANI <b>SHIZ</b></span></span>
           <span className="row" style={{ gap: '1.2rem' }}>
+            <Link to="/menu">Menu</Link>
+            <Link to="/membership">Club</Link>
             <Link to="/privacy">Privacy and club terms</Link>
             <Link to="/links">Screens and links</Link>
             <Link to="/login">Staff sign-in</Link>
@@ -223,29 +278,50 @@ export function OrderStatusPage() {
   )
 }
 
+const TRACK: { key: string; label: string; hint: string }[] = [
+  { key: 'submitted', label: 'Received', hint: 'We have your order' },
+  { key: 'accepted', label: 'Confirmed', hint: 'Sent to the kitchen' },
+  { key: 'preparing', label: 'Cooking', hint: 'On the flame now' },
+  { key: 'ready', label: 'Ready', hint: 'Come to the counter' },
+]
+
 function OrderStatusCard({ o }: { o: Order }) {
-  const steps = ['submitted', 'accepted', 'preparing', 'ready', o.source === 'dine_in' ? 'served' : 'collected']
-  const idx = o.status === 'closed' ? steps.length - 1 : steps.indexOf(o.status)
+  const done = o.status === 'served' || o.status === 'collected' || o.status === 'closed'
+  const idx = done ? TRACK.length : Math.max(0, TRACK.findIndex((t) => t.key === o.status))
+  const total = o.items.filter((i) => !i.cancelled).reduce((a, i) => a + i.qty * i.unitPricePaise, 0)
   return (
     <div className="stack lg">
-      <div className="card gold center stack">
-        <span className="muted small">Your token</span>
-        <div style={{ fontSize: '4rem', fontWeight: 900 }} className="gold">{o.token}</div>
-        <Status s={o.status} />
-        {o.tableLabel && <span className="muted">Table {o.tableLabel}</span>}
+      <div className="token-hero">
+        <div className="stack" style={{ gap: '.2rem' }}>
+          <span className="muted">Your token</span>
+          <span className="token-big">{o.token}</span>
+          <span className="small muted">{o.tableLabel ? `Table ${o.tableLabel}` : o.source === 'dine_in' ? 'Dine in' : 'Pickup'} · placed {fmtTime(o.createdAt)}</span>
+        </div>
+        <div className={`token-pot ${o.status === 'preparing' || o.status === 'accepted' ? 'cooking' : ''}`}><DishArt kind="handi" tint="#e89a4b" size={120} /></div>
       </div>
-      {o.status !== 'cancelled' && (
-        <ol className="stack" style={{ paddingLeft: '1.2rem' }} aria-label="Progress">
-          {steps.map((s, i) => <li key={s} className={i <= idx ? 'gold' : 'muted'}>{s[0].toUpperCase() + s.slice(1)}{i === idx ? ' ←' : ''}</li>)}
+      {o.status === 'cancelled' ? <div className="alert bad">This order was cancelled. Please speak to our staff.</div> : (
+        <ol className="tracker" aria-label="Order progress">
+          {TRACK.map((t, i) => (
+            <li key={t.key} className={i < idx || done ? 'done' : i === idx ? 'now' : ''}>
+              <span className="dot" aria-hidden="true">{i < idx || done ? '✓' : i + 1}</span>
+              <span className="stack" style={{ gap: 0 }}><b>{t.label}</b><span className="tiny muted">{t.hint}</span></span>
+            </li>
+          ))}
         </ol>
       )}
+      {done && <div className="alert ok">Enjoy your biryani. Scan the code on your paid receipt to collect a club stamp.</div>}
       {o.prepaid && o.invoiceId && <PrepayPanel invoiceId={o.invoiceId} />}
-      <div className="card">
-        <h3>Items</h3>
-        {o.items.map((i) => <div key={i.id} className="row between small" style={{ textDecoration: i.cancelled ? 'line-through' : undefined }}><span>{i.qty} × {i.name}</span><Money p={i.qty * i.unitPricePaise} /></div>)}
-        <p className="tiny muted" style={{ marginTop: '.5rem' }}>Placed {fmtTime(o.createdAt)} IST</p>
+      <div className="card stack">
+        <h3>Your order</h3>
+        {o.items.map((i) => (
+          <div key={i.id} className="row between nw small" style={{ textDecoration: i.cancelled ? 'line-through' : undefined, opacity: i.cancelled ? 0.55 : 1 }}>
+            <span className="row nw" style={{ gap: '.6rem' }}><DishTile item={i} size={40} />{i.qty} × {i.name}</span><Money p={i.qty * i.unitPricePaise} />
+          </div>
+        ))}
+        <div className="sep" />
+        <div className="row between"><b>Item total</b><b><Money p={total} /></b></div>
       </div>
-      <Link to="/menu" className="btn">Order more</Link>
+      <Link to="/menu" className="btn">Order something else</Link>
     </div>
   )
 }

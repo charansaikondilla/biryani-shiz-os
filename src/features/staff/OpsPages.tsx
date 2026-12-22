@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, requestId } from '../../data'
 import type { Kot, Station } from '../../data/types'
-import { Banners, TopBar } from '../../app/shell'
+import { Banners, Logo, TopBar } from '../../app/shell'
 import { Empty, LiveState, Modal, Status, Tabs, fmtTime, useAction, useLive, useNow } from '../../components/ui'
 import { minutesSince } from '../../domain/time'
 import { OrderCard, OrderPad } from './FloorPages'
@@ -64,7 +64,11 @@ export function KitchenPage() {
                       <b style={{ fontSize: '1.6rem' }}>#{k.token}</b>
                       <span className="row nw">{k.revision > 1 && <span className="badge warn">REV {k.revision}</span>}<Status s={k.status} /></span>
                     </div>
-                    <div className="row between small"><span>{k.tableLabel ? `Table ${k.tableLabel}` : k.source.replace('_', ' ').toUpperCase()} · {k.station}</span><span className={age >= LATE_MIN ? 'gold' : 'muted'}>{age} min · {fmtTime(k.createdAt)}</span></div>
+                    <div className="row between small"><span>{k.tableLabel ? `Table ${k.tableLabel}` : k.source === 'dine_in' ? 'Dine in' : k.source[0].toUpperCase() + k.source.slice(1)} · {k.station}</span><span className="muted">{fmtTime(k.createdAt)}</span></div>
+                    <div className="kot-timer" role="img" aria-label={`${age} minutes of ${LATE_MIN}`}>
+                      <i style={{ width: `${Math.min(100, (age / LATE_MIN) * 100)}%`, background: age >= LATE_MIN ? 'var(--bad)' : age >= LATE_MIN * 0.6 ? 'var(--warn)' : 'var(--ok)' }} />
+                    </div>
+                    <span className="small" style={{ color: age >= LATE_MIN ? 'var(--bad)' : 'var(--muted)', fontWeight: age >= LATE_MIN ? 700 : 400 }}>{age >= LATE_MIN ? `Late · ${age} min` : `${age} of ${LATE_MIN} min`}</span>
                     <div className="items">
                       {k.items.map((i, idx) => <div key={idx} className={i.cancelled ? 'cx' : ''}>{i.qty} × {i.name}{i.note && !i.cancelled ? <div className="small gold">↳ {i.note}</div> : null}{i.cancelled ? ' (CANCEL)' : ''}</div>)}
                     </div>
@@ -87,17 +91,29 @@ export function KitchenPage() {
 
 export function TokenDisplayPage() {
   const live = useLive(() => api.getTokenBoard(), [], 5000)
+  const now = useNow(15000)
   return (
-    <main className="page wide" style={{ padding: '1.2rem' }}>
-      <div className="row between" style={{ marginBottom: '1rem' }}><h1 className="serif" style={{ margin: 0 }}>BIRYANI <span className="gold">SHIZ</span></h1><span className="muted">Please collect at the counter when your number is ready</span></div>
+    <main className="page wide tv" style={{ padding: '1.2rem 1.6rem' }}>
+      <div className="row between" style={{ marginBottom: '1.2rem' }}>
+        <span className="brand" style={{ fontSize: '1.6rem' }}><Logo /><span>BIRYANI <b>SHIZ</b></span></span>
+        <span className="tv-clock">{new Date(now).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>
+      </div>
       <LiveState live={live}>
-        {(b) => (
-          <div className="tokens">
-            <section className="col"><h2 className="muted">Preparing</h2><div>{b.preparing.length ? b.preparing.map((t) => <span key={t} className="num">{t}</span>) : <p className="muted">—</p>}</div></section>
-            <section className="col ready"><h2 className="gold">Ready</h2><div aria-live="polite">{b.ready.length ? b.ready.map((t) => <span key={t} className="num">{t}</span>) : <p className="muted">—</p>}</div></section>
-          </div>
-        )}
+        {(b) => {
+          const newest = b.ready.length ? b.ready[b.ready.length - 1] : null
+          return (
+            <div className="tokens">
+              <section className="col"><h2 className="muted">Cooking</h2><div>{b.preparing.length ? b.preparing.map((t) => <span key={t} className="num">{t}</span>) : <p className="muted">No orders cooking right now</p>}</div></section>
+              <section className="col ready">
+                <h2 style={{ color: 'var(--accent)' }}>Ready to collect</h2>
+                {newest !== null && <div className="now-serving" key={newest}><span className="muted">Now serving</span><span className="now-num">{newest}</span></div>}
+                <div aria-live="polite">{b.ready.length > 1 ? b.ready.slice(0, -1).map((t) => <span key={t} className="num">{t}</span>) : b.ready.length === 0 ? <p className="muted">Ready orders appear here</p> : null}</div>
+              </section>
+            </div>
+          )
+        }}
       </LiveState>
+      <p className="muted center" style={{ marginTop: '1rem', fontSize: '1.1rem' }}>Please collect at the counter when your number shows. Thank you for waiting.</p>
     </main>
   )
 }

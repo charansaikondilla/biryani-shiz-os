@@ -716,6 +716,61 @@ export class DemoApi implements Api {
     return clone(this.db.payments.find((p) => p.id === pid)!)
   }
 
+
+  /** Demo only: fills the last `days` days with realistic paid orders and a few members, through the same billing rules. */
+  async seedSampleDays(days = 7): Promise<{ orders: number }> {
+    const a = this.require('menu.manage')
+    if (this.db.orders.some((o) => o.createdBy === 'sample')) throw new DomainError('CONFLICT', 'Sample data is already loaded. Use Reset demo to start over.')
+    const rnd = (n: number) => Math.floor(Math.random() * n)
+    const pick = <T,>(xs: T[]) => xs[rnd(xs.length)]
+    const names = ['Aarav S', 'Diya R', 'Kabir M', 'Meher K', 'Ishaan P', 'Zoya A', 'Vihaan T', 'Anaya G', 'Reyansh B', 'Sara N', 'Arjun D', 'Noor F']
+    const members: DbMember[] = []
+    for (let i = 0; i < names.length; i++) {
+      const m: DbMember = { id: uid(), name: names[i], phone: `98000000${String(10 + i)}`, memberCode: `BS${randomCode(6)}`, createdAt: addDays(Date.now(), -days - 2), marketingConsent: i % 3 !== 0, recoveryHash: await sha256Hex(randomCode(16)), deviceSecretHash: await sha256Hex(randomCode(16)) }
+      this.db.members.push(m); members.push(m)
+    }
+    const menu = this.db.items.filter((i) => i.published)
+    const biryanis = menu.filter((i) => i.categoryId === 'cat-biryani')
+    const rule = ruleAt(this.db.rules, now())
+    let count = 0
+    for (let d = days - 1; d >= 0; d--) {
+      const dayStart = new Date(`${istDate(addDays(Date.now(), -d))}T12:00:00+05:30`).getTime()
+      const n = 14 + rnd(12)
+      let token = d === 0 ? (this.db.tokenCounter[istDate()] ?? 100) : 100
+      const times = Array.from({ length: n }, () => dayStart + rnd(10 * 60) * 60000).sort((x, y) => x - y)
+      for (const t of times) {
+        if (t > Date.now() - 30 * 60000) continue
+        token++
+        const lines = [pick(biryanis), ...Array.from({ length: rnd(3) }, () => pick(menu))]
+        const items: OrderItem[] = lines.map((m) => ({ id: uid(), itemId: m.id, name: m.name, qty: 1 + (Math.random() < 0.25 ? 1 : 0), unitPricePaise: m.pricePaise, taxRateBp: m.taxRateBp, station: m.station, note: '', cancelled: false }))
+        const source: OrderSource = pick(['dine_in', 'dine_in', 'takeaway', 'pickup', 'kiosk'])
+        const member = Math.random() < 0.35 ? pick(members) : null
+        const at = new Date(t).toISOString(), paidAt = new Date(t + (25 + rnd(30)) * 60000).toISOString()
+        const order: Order = { id: uid(), token, businessDate: istDate(at), source, status: 'closed', version: 6, sessionId: null, tableId: null, tableLabel: source === 'dine_in' ? `T${1 + rnd(12)}` : null, customerName: null, createdBy: 'sample', createdAt: at, items, invoiceId: null, prepaid: source === 'pickup' || source === 'kiosk' }
+        const bill = calculateBill(items.map((i) => ({ orderItemId: i.id, name: i.name, qty: i.qty, unitPricePaise: i.unitPricePaise, taxRateBp: i.taxRateBp })), { memberDiscountBp: member ? rule.memberDiscountBp : 0, roundToRupee: true })
+        const series = fiscalSeries(at)
+        this.db.invoiceCounter[series] = (this.db.invoiceCounter[series] ?? 0) + 1
+        const inv: DbInvoice = {
+          id: uid(), orderId: order.id, number: `${series}/${String(this.db.invoiceCounter[series]).padStart(6, '0')}`, status: 'finalized', settlement: 'settled',
+          lines: bill.lines.map((l) => ({ orderItemId: l.orderItemId, name: l.name, qty: l.qty, unitPricePaise: l.unitPricePaise, discountPaise: l.discountPaise, taxPaise: l.taxPaise, totalPaise: l.totalPaise })),
+          subtotalPaise: bill.subtotalPaise, discountPaise: bill.discountPaise, taxPaise: bill.taxPaise, roundOffPaise: bill.roundOffPaise, totalPaise: bill.totalPaise,
+          memberId: member?.id ?? null, voucherId: null, token, tableLabel: order.tableLabel, createdAt: at, finalizedAt: at, settledAt: paidAt, claimTokenHash: null, claimExpiresAt: null, claimUsedAt: member ? paidAt : null,
+        }
+        order.invoiceId = inv.id
+        this.db.orders.push(order); this.db.invoices.push(inv)
+        const method: PaymentMethod = order.prepaid ? 'upi_gateway' : pick(['cash', 'cash', 'card_terminal', 'upi_gateway'])
+        this.db.payments.push({ id: uid(), invoiceId: inv.id, method, amountPaise: inv.totalPaise, refundedPaise: 0, status: 'verified', externalRef: method === 'cash' ? null : `sample_${randomCode(8)}`, createdAt: paidAt, createdBy: 'sample' })
+        if (member && inv.totalPaise >= rule.minBillPaise && !this.db.stamps.some((x) => x.memberId === member.id && x.paidDate === istDate(paidAt)))
+          this.db.stamps.push({ invoiceId: inv.id, memberId: member.id, paidDate: istDate(paidAt), ruleVersion: rule.version, reversed: false })
+        count++
+      }
+      if (d === 0) this.db.tokenCounter[istDate()] = token
+    }
+    this.audit(a.name, 'demo.sample_data', `${count} sample orders over ${days} days`)
+    this.save()
+    return { orders: count }
+  }
+
   // ---------- customer / loyalty ----------
   private memberView(m: DbMember): Member {
     const rule = ruleAt(this.db.rules, now())

@@ -5,6 +5,7 @@ import { can } from '../../domain/permissions'
 import { Banners, TopBar, useAuth } from '../../app/shell'
 import { LiveState, Modal, Money, Status, fmtTime, useAction, useLive, useNow } from '../../components/ui'
 import { useMenu } from '../customer/CustomerPages'
+import { TableArt } from '../../components/art'
 import { CartSummary, MenuPicker, cartCount, cartLines, type Cart } from '../menu/MenuPicker'
 import { minutesSince } from '../../domain/time'
 
@@ -21,8 +22,9 @@ export function FloorGrid({ tables, selected, onSelect, mineOnly, staffId }: { t
             {shown.filter((t) => t.zone === z).map((t) => (
               <button key={t.id} className={`table-tile ${t.state} ${selected === t.id ? 'selected' : ''}`} onClick={() => onSelect(t)} aria-label={`Table ${t.label}, ${t.state}`}>
                 <div className="row between nw"><span className="label">{t.label}</span><Status s={t.state} /></div>
+                <span className="table-art"><TableArt seats={t.capacity} color="currentColor" size={84} /></span>
                 <span className="tiny muted">{t.capacity} seats{t.session ? ` · since ${fmtTime(t.session.openedAt)}` : ''}</span>
-                {t.pendingTotalPaise > 0 && <span className="small gold">Due <Money p={t.pendingTotalPaise} /></span>}
+                {t.pendingTotalPaise > 0 && <span className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>Due <Money p={t.pendingTotalPaise} /></span>}
               </button>
             ))}
           </div>
