@@ -216,8 +216,13 @@ describe('waiter shows the table QR → guest pays on phone → guest joins the 
     await api.demoVerifyGateway(gw.paymentId, true)
     const q3 = await api.guestQr(inv.id)
     expect(q3.kind).toBe('club')
-    const link = (await api.billClaimLink(inv.id))!
-    expect(link).toBe(q3.url)
+    const before = (await api.tableBills(t.session!.id))[0].claimExpiresAt
+    expect(before).toBe(q3.invoice.claimExpiresAt)
+    await new Promise((r) => setTimeout(r, 5))
+    const link = (await api.billClaimLink(inv.id))! // guest's own phone gets a fresh link; the waiter's QR is replaced
+    expect(link).not.toBe(q3.url)
+    expect((await api.tableBills(t.session!.id))[0].claimExpiresAt).not.toBe(before)
+    await expect(api.claimPaidBill({ token: q3.url!.split('t=')[1], name: 'X', phone: '9812345670', marketingConsent: false, requestId: rid() })).rejects.toMatchObject({ code: 'NOT_FOUND' })
     const c = await api.claimPaidBill({ token: link.split('t=')[1], name: 'Meera', phone: '9812345678', marketingConsent: false, requestId: rid() })
     expect(c.stampAwarded).toBe(true)
     expect(await api.billClaimLink(inv.id)).toBeNull()

@@ -61,7 +61,7 @@ export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () 
       {showQr ? <GuestQrView table={table} orders={orders.data ?? []} onBack={() => { setShowQr(false); orders.reload() }} /> :
        ordering ? <OrderPad sessionId={table.session.id} onDone={() => { setOrdering(false); orders.reload() }} /> : (
         <div className="stack">
-          <div className="row between"><span className="muted small">Opened {fmtTime(table.session.openedAt)} by {table.session.openedBy} · {minutesSince(table.session.openedAt, now)} min</span><Status s={table.state} /></div>
+          <div className="row between"><span className="muted small">Opened {fmtTime(table.session.openedAt)} by {table.session.openedBy} · {(() => { const m = minutesSince(table.session.openedAt, now); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min` })()}</span><Status s={table.state} /></div>
           <LiveState live={orders} isEmpty={(d) => d.length === 0} empty={<div className="empty">No orders yet for this table.</div>}>
             {(os) => <div className="stack">{os.map((o) => <OrderCard key={o.id} o={o} onChange={orders.reload} />)}</div>}
           </LiveState>
@@ -148,7 +148,16 @@ function GuestQrView({ table, orders, onBack }: { table: FloorTable; orders: Ord
 
           {active && qrError && <div className="alert bad small">{qrError}</div>}
 
-          {active && qr && qr.invoice.invoiceId === active.invoiceId && qr.kind !== 'done' && qr.url && (
+          {active && qr && qr.kind === 'club' && qr.invoice.invoiceId === active.invoiceId && !active.claimed && active.claimExpiresAt !== qr.invoice.claimExpiresAt && (
+            <div className="stack" style={{ alignItems: 'center' }}>
+              <div className="guest-done" aria-hidden="true">📱</div>
+              <h3>The guest is joining on their own phone</h3>
+              <p className="muted">They tapped "Join the club" after paying, so this code was replaced. Need it again? Show a new one.</p>
+              <button className="btn" onClick={() => setNonce((n) => n + 1)}>Show a new code</button>
+            </div>
+          )}
+
+          {active && qr && qr.invoice.invoiceId === active.invoiceId && qr.kind !== 'done' && qr.url && !(qr.kind === 'club' && active.claimExpiresAt !== qr.invoice.claimExpiresAt) && (
             <>
               <div className="guest-qr-frame"><QR value={qr.url} size={600} label={qr.kind === 'pay' ? 'Scan to see the bill and pay' : 'Scan to join the club'} /></div>
               {qr.kind === 'pay' ? (

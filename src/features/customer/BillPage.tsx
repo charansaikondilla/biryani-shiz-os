@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../data'
 import type { Invoice } from '../../data/types'
-import { TopBar } from '../../app/shell'
+import { Banners, TopBar } from '../../app/shell'
 import { DishTile } from '../../components/art'
 import { ErrorBox, Loading, Money, errorText } from '../../components/ui'
 import { PayButton } from '../payments/PayButton'
@@ -45,6 +45,7 @@ export function BillPage() {
   const paid = inv.settlement === 'settled'
   return (
     <>
+      <Banners />
       <TopBar title="Your bill" />
       <main className="page narrow stack">
         <div className="bill-hero stack" style={{ gap: '.35rem' }}>

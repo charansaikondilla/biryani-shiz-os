@@ -21,7 +21,8 @@ create function app.table_bill_json(p_id uuid) returns jsonb language sql stable
   select jsonb_build_object('invoiceId', i.id, 'number', i.number, 'token', o.token, 'totalPaise', i.total_paise, 'paidPaise', app.paid_for(i.id),
     'settlement', i.settlement,
     'claimed', i.member_id is not null or exists (select 1 from public.claim_tokens ct where ct.invoice_id = i.id and ct.used_at is not null),
-    'memberName', (select c.name from public.memberships m join public.customers c on c.id = m.customer_id where m.id = i.member_id))
+    'memberName', (select c.name from public.memberships m join public.customers c on c.id = m.customer_id where m.id = i.member_id),
+    'claimExpiresAt', (select ct.expires_at from public.claim_tokens ct where ct.invoice_id = i.id and ct.used_at is null))
   from public.invoices i join public.orders o on o.id = i.order_id where i.id = p_id
 $$;
 

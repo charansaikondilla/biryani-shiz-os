@@ -825,7 +825,7 @@ export class DemoApi implements Api {
   // ---------- table QR shown by the waiter: pay at the table, then join the club ----------
   private tableBillView(inv: DbInvoice): TableBill {
     const m = this.db.members.find((x) => x.id === inv.memberId)
-    return { invoiceId: inv.id, number: inv.number, token: inv.token, totalPaise: inv.totalPaise, paidPaise: this.paidFor(inv.id), settlement: inv.settlement, claimed: !!inv.claimUsedAt || !!inv.memberId, memberName: m?.name ?? null }
+    return { invoiceId: inv.id, number: inv.number, token: inv.token, totalPaise: inv.totalPaise, paidPaise: this.paidFor(inv.id), settlement: inv.settlement, claimed: !!inv.claimUsedAt || !!inv.memberId, memberName: m?.name ?? null, claimExpiresAt: inv.claimUsedAt ? null : inv.claimExpiresAt }
   }
   private async rotateClaim(inv: DbInvoice): Promise<string> {
     const raw = randomCode(24)
@@ -873,7 +873,7 @@ export class DemoApi implements Api {
     if (!inv) throw new DomainError('NOT_FOUND', 'Bill not found')
     if (inv.settlement !== 'settled') throw new DomainError('INVALID_STATE', 'Pay the bill first')
     if (inv.memberId || inv.claimUsedAt) return null
-    const raw = this.claimTokens.get(inv.id) ?? (await this.rotateClaim(inv))
+    const raw = await this.rotateClaim(inv) // always fresh: another device may have rotated it
     this.save()
     return `${this.siteBase()}#/membership/claim?t=${raw}`
   }

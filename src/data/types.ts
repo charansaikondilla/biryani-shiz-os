@@ -183,6 +183,6 @@ export interface NewOrderLine { itemId: string; qty: number; note?: string }
 export type { RewardRule }
 
 /** A bill for an open table, as the waiter sees it (no payment details). */
-export interface TableBill { invoiceId: string; number: string | null; token: number; totalPaise: number; paidPaise: number; settlement: Settlement; claimed: boolean; memberName: string | null }
+export interface TableBill { invoiceId: string; number: string | null; token: number; totalPaise: number; paidPaise: number; settlement: Settlement; claimed: boolean; memberName: string | null; claimExpiresAt: string | null }
 /** What the waiter's "show to guest" QR should be right now. */
 export interface GuestQr { kind: 'pay' | 'club' | 'done'; url: string | null; invoice: TableBill }
