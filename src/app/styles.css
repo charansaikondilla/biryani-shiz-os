@@ -162,7 +162,8 @@ table.t tbody tr:hover { background: color-mix(in srgb, var(--accent-soft) 45%, 
 .hero h1 span { color: var(--accent); }
 .hero .lede { font-size: 1.15rem; color: var(--muted); max-width: 40ch; }
 .hero .art { position: relative; aspect-ratio: 1; max-width: 480px; justify-self: center; width: 100%; }
-.hero .art svg { width: 100%; height: 100%; display: block; }
+.hero .art > svg:first-child { width: 100%; height: 100%; display: block; }
+.hero .art > svg:not(:first-child) { position: absolute; display: block; }
 .steam path { animation: steam 4.5s ease-in-out infinite; transform-origin: bottom; opacity: 0.55; }
 .steam path:nth-child(2) { animation-delay: 1.2s; } .steam path:nth-child(3) { animation-delay: 2.4s; }
 @keyframes steam { 0%, 100% { transform: translateY(6px) scaleY(0.92); opacity: 0.2; } 50% { transform: translateY(-6px) scaleY(1.05); opacity: 0.65; } }
