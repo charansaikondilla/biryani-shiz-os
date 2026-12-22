@@ -122,7 +122,7 @@ function OfferHero({ visits, reward, discountBp }: { visits: number; reward: str
   return (
     <section className="join-hero" aria-label="Club offer">
       <Spice kind="anise" size={34} style={{ position: 'absolute', top: 14, right: 18, opacity: 0.8 }} />
-      <Spice kind="cardamom" size={26} style={{ position: 'absolute', bottom: 18, left: 14, opacity: 0.7 }} />
+      <Spice kind="cardamom" size={24} style={{ position: 'absolute', top: 58, right: 26, opacity: 0.6 }} />
       <span className="join-chip">Free to join</span>
       <h1>Your {ordinal(visits)} visit<br /><span>is a free biryani</span></h1>
       <p>Visit {visits} times in a month and we bring you a {reward} on the house. Plus {discountBp / 100}% off every bill as a member.</p>

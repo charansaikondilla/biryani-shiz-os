@@ -58,8 +58,10 @@ code, and adds each employee in **Owner → Staff and roles**.
    pays online (in Demo mode a demo gateway with UPI, card and netbanking opens; no real money moves). The waiter's
    QR then switches by itself to **join the club**. The guest scans it again (or taps "Join the club" on their own
    phone after paying), enters name and number, and gets the membership card with today's stamp.
-3. **Joining the club:** scans the QR printed on the paid receipt → enters name and mobile (no OTP) → gets a card,
-   a stamp and a recovery code to keep. They show the card QR at checkout for 5% off; after four visits in a
+3. **Joining the club:** scans the club QR (waiter's tablet, paid receipt, or "Join the club" after paying on their
+   phone). One page shows the offer (visit 4 times a month → free Chicken Dum Biryani), their bill, and asks only for
+   **name and phone** (no OTP). "Activate card" plays the card activation (card flies in, today's stamp drops, confetti)
+   and shows a recovery code to keep. They show the card QR at checkout for 5% off; after four visits in a
    month, a free Chicken Dum Biryani voucher arrives at month-end.
 4. **Privacy:** Membership → Settings turns marketing off or deletes their data.
 
