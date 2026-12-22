@@ -32,6 +32,15 @@ listed below. Nothing here claims zero defects; hardware, payment-provider and d
 - Frontend: route-level code splitting (customer first load ≈ 115 KB gzip), realtime debounce, polling paused when hidden and slowed when realtime is live, build-time Content-Security-Policy, no-referrer, `_headers` for Cloudflare Pages, idle sign-out on shared terminals, in-page two-step confirmations instead of browser dialogs.
 - CI: `npm audit` (high/critical), gitleaks secret scan, k6 load-test script for staging.
 
+## v6.3 table QR, guest payment and club card
+- Waiter's table panel: **Show QR to guest**. Waiters may now make the bill (prices/tax still server-side).
+- Guest bill page `#/bill/:id?k=…`: bill lines, demo checkout (UPI / card / netbanking, processing, success, failure),
+  then "Join the club" → claim → membership card and stamp.
+- Migration 009: `bill_links` (hashed, 6-hour, replaced on every show), `api_table_bills`, `api_guest_qr`,
+  `api_open_table_bill`, `api_bill_claim_link`; rate-limited and audited. Tested on Postgres (db.test.ts) and in the
+  demo engine (demo-flow.test.ts).
+- Production payments still need the owner's Razorpay keys; the demo gateway exists only in Demo mode.
+
 ## Not done / launch blockers (owner decisions or real-world verification required)
 
 1. **Payment gateway** — Razorpay Payment Links adapter written but **not sandbox-tested**; gateway choice unconfirmed. Until configured, online payment shows "pay at the counter" and nothing is marked paid.

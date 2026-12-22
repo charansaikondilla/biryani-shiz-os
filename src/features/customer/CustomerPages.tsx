@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, demo, requestId } from '../../data'
+import { api, requestId } from '../../data'
 import type { Menu, Order } from '../../data/types'
 import { DomainError } from '../../domain/states'
 import { Banners, Logo, TopBar } from '../../app/shell'
 import { DishArt, DishTile, Spice, StepArt, artFor } from '../../components/art'
 import { ErrorBox, Loading, LiveState, Modal, Money, VegDot, errorText, fmtTime, useAction, useLive } from '../../components/ui'
+import { PayButton } from '../payments/PayButton'
 import { CartSummary, MenuPicker, cartCount, cartLines, cartTotal, type Cart } from '../menu/MenuPicker'
 
 const MENU_CACHE = 'bsos-menu-cache'
@@ -328,8 +329,6 @@ function OrderStatusCard({ o }: { o: Order }) {
 
 export function PrepayPanel({ invoiceId }: { invoiceId: string }) {
   const inv = useLive(() => api.getInvoice(invoiceId), [invoiceId], 5000)
-  const { busy, run } = useAction()
-  const [pending, setPending] = useState<{ paymentId: string; message: string; checkoutUrl: string | null } | null>(null)
   if (!inv.data) return <Loading />
   const i = inv.data
   if (i.settlement === 'settled') return <div className="alert ok">Payment verified ✓ — the kitchen has your order. Watch the screen for token <b>{i.token}</b>.</div>
@@ -337,21 +336,8 @@ export function PrepayPanel({ invoiceId }: { invoiceId: string }) {
     <div className="card stack">
       <div className="row between"><h3 style={{ margin: 0 }}>Amount to pay</h3><b className="gold"><Money p={i.totalPaise - i.paidPaise} /></b></div>
       <p className="small muted">Bill {i.number}. Includes tax and rounding as calculated by the server.</p>
-      {!pending && <button className="btn-gold btn-lg" disabled={busy} onClick={() => run(async () => setPending(await api.createGatewayPayment(i.id, requestId())))}>Pay online (UPI / card)</button>}
-      {pending && (
-        <div className="stack">
-          <div className="alert info small">{pending.message}</div>
-          {pending.checkoutUrl && <a className="btn btn-gold btn-lg" href={pending.checkoutUrl}>Continue to secure payment</a>}
-          {demo && (
-            <div className="row">
-              <button className="btn-ok" disabled={busy} onClick={() => run(() => demo!.demoVerifyGateway(pending.paymentId, true), 'Sandbox payment verified')}>Sandbox: verify</button>
-              <button className="btn-danger" disabled={busy} onClick={() => run(async () => { try { await demo!.demoVerifyGateway(pending.paymentId, false) } finally { setPending(null) } })}>Sandbox: fail</button>
-            </div>
-          )}
-          <p className="tiny muted">We never accept payment screenshots. Status updates automatically once the provider confirms.</p>
-        </div>
-      )}
-      <p className="tiny muted">Or pay at the counter — show token {i.token}.</p>
+      <PayButton invoiceId={i.id} amountPaise={i.totalPaise - i.paidPaise} label={<>Pay <Money p={i.totalPaise - i.paidPaise} /> online (UPI / card)</>} onPaid={inv.reload} />
+      <p className="tiny muted">We never accept payment screenshots. Status updates automatically once the provider confirms. Or pay at the counter — show token {i.token}.</p>
     </div>
   )
 }

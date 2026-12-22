@@ -3,6 +3,7 @@ import { api, demo, requestId } from '../../data'
 import type { Invoice, Member, Order } from '../../data/types'
 import { formatINR, rupeesToPaise } from '../../domain/money'
 import { Banners, TopBar } from '../../app/shell'
+import { PayButton } from '../payments/PayButton'
 import { Empty, ErrorBox, LiveState, Loading, Modal, Money, QR, Status, Tabs, errorText, fmtDateTime, fmtTime, useAction, useLive } from '../../components/ui'
 import { browserPrint, escpos, nativePrinter } from '../../lib/printer'
 
@@ -158,7 +159,7 @@ export function BillModal({ invoiceId, onClose }: { invoiceId: string; onClose: 
   const [tendered, setTendered] = useState('')
   const [ref, setRef] = useState('')
   const { busy, run } = useAction()
-  const [gw, setGw] = useState<{ paymentId: string; message: string } | null>(null)
+  const [gw, setGw] = useState<{ paymentId: string; checkoutUrl: string | null; message: string } | null>(null)
 
   if (!live.data) return <Modal title="Bill" onClose={onClose}>{live.error ? <ErrorBox text={live.error} onRetry={live.reload} /> : <Loading />}</Modal>
   const inv = live.data
@@ -207,9 +208,11 @@ export function BillModal({ invoiceId, onClose }: { invoiceId: string; onClose: 
               {method === 'upi_gateway' && (
                 <div className="stack">
                   <p className="small muted">Creates a gateway payment for the balance. It becomes “verified” only when the provider's signed webhook confirms it — never from a screenshot.</p>
-                  {!gw && <button className="btn-gold" disabled={busy} onClick={() => run(async () => setGw(await api.createGatewayPayment(inv.id, requestId())))}>Create payment request</button>}
-                  {gw && <div className="alert info small">{gw.message}</div>}
-                  {gw && demo && <button className="btn-ok" disabled={busy} onClick={() => run(() => demo!.demoVerifyGateway(gw.paymentId, true), 'Sandbox webhook: verified').then(() => { setGw(null); refresh() })}>Sandbox: simulate verified webhook</button>}
+                  {demo ? <PayButton className="btn-gold" invoiceId={inv.id} amountPaise={inv.totalPaise - inv.paidPaise} label={<>Open demo gateway · <Money p={inv.totalPaise - inv.paidPaise} /></>} onPaid={refresh} /> : <>
+                    {!gw && <button className="btn-gold" disabled={busy} onClick={() => run(async () => setGw(await api.createGatewayPayment(inv.id, requestId())))}>Create payment request</button>}
+                    {gw && <div className="alert info small">{gw.message}</div>}
+                    {gw?.checkoutUrl && <QR value={gw.checkoutUrl} size={200} label="Payment link QR for the guest" />}
+                  </>}
                 </div>
               )}
             </div>

@@ -19,7 +19,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   owner: ALL,
   manager: ['reports.view', 'audit.view', 'members.view', 'floor.view', 'table.open', 'table.close', 'order.create', 'order.accept',
     'order.serve', 'order.collect', 'order.cancel_item', 'kot.view', 'invoice.finalize', 'invoice.view', 'refund.approve', 'print', 'menu.availability'],
-  waiter: ['floor.view', 'table.open', 'table.close', 'order.create', 'order.accept', 'order.serve', 'kot.view'],
+  waiter: ['floor.view', 'table.open', 'table.close', 'order.create', 'order.accept', 'order.serve', 'kot.view', 'invoice.finalize'],
   order_exec: ['order.create', 'order.accept', 'order.collect', 'kot.view', 'print'],
   cashier: ['invoice.finalize', 'invoice.view', 'payment.record', 'cash.manage', 'print', 'members.view', 'floor.view'],
   kitchen: ['kot.view', 'kot.transition'],

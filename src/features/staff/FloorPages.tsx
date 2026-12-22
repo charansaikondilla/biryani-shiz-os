@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { api, requestId } from '../../data'
-import type { FloorTable, Order } from '../../data/types'
+import { useEffect, useState } from 'react'
+import { api, demo, requestId } from '../../data'
+import type { FloorTable, GuestQr, Order } from '../../data/types'
 import { can } from '../../domain/permissions'
 import { Banners, TopBar, useAuth } from '../../app/shell'
-import { LiveState, Modal, Money, Status, fmtTime, useAction, useLive, useNow } from '../../components/ui'
+import { LiveState, Modal, Money, QR, Status, errorText, fmtTime, useAction, useLive, useNow } from '../../components/ui'
 import { useMenu } from '../customer/CustomerPages'
 import { TableArt } from '../../components/art'
 import { CartSummary, MenuPicker, cartCount, cartLines, type Cart } from '../menu/MenuPicker'
@@ -39,6 +39,7 @@ export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () 
   const { staff } = useAuth()
   const { busy, run } = useAction()
   const [ordering, setOrdering] = useState(false)
+  const [showQr, setShowQr] = useState(false)
   const orders = useLive(() => api.listOrders({}).then((os) => os.filter((o) => table.session && o.sessionId === table.session.id)), [table.session?.id], 10000)
   const now = useNow(30000)
 
@@ -57,12 +58,16 @@ export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () 
 
   return (
     <Modal title={`Table ${table.label}`} onClose={onClose} wide>
-      {ordering ? <OrderPad sessionId={table.session.id} onDone={() => { setOrdering(false); orders.reload() }} /> : (
+      {showQr ? <GuestQrView table={table} orders={orders.data ?? []} onBack={() => { setShowQr(false); orders.reload() }} /> :
+       ordering ? <OrderPad sessionId={table.session.id} onDone={() => { setOrdering(false); orders.reload() }} /> : (
         <div className="stack">
           <div className="row between"><span className="muted small">Opened {fmtTime(table.session.openedAt)} by {table.session.openedBy} · {minutesSince(table.session.openedAt, now)} min</span><Status s={table.state} /></div>
           <LiveState live={orders} isEmpty={(d) => d.length === 0} empty={<div className="empty">No orders yet for this table.</div>}>
             {(os) => <div className="stack">{os.map((o) => <OrderCard key={o.id} o={o} onChange={orders.reload} />)}</div>}
           </LiveState>
+          <button className="btn-lg guest-qr-btn" onClick={() => setShowQr(true)}>
+            <span aria-hidden="true">▦</span> Show QR to guest <span className="small muted">· pay and join the club</span>
+          </button>
           <div className="row">
             {can(staff?.role, 'order.create') && <button className="btn-gold btn-lg grow" onClick={() => setOrdering(true)}>+ Add items</button>}
             {can(staff?.role, 'table.close') && <button className="btn-lg" disabled={busy} onClick={() => run(() => api.closeTableSession(table.session!.id), 'Table closed — mark it clean when ready').then((r) => r !== undefined && onClose())}>Close table</button>}
@@ -70,6 +75,114 @@ export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () 
         </div>
       )}
     </Modal>
+  )
+}
+
+/**
+ * The waiter turns the tablet to the guest. One QR that changes by itself:
+ * no bill yet -> make the bill; unpaid -> "see your bill and pay"; paid -> "join the club"; claimed -> done.
+ */
+function GuestQrView({ table, orders, onBack }: { table: FloorTable; orders: Order[]; onBack: () => void }) {
+  const { staff } = useAuth()
+  const { busy, run } = useAction()
+  const bills = useLive(() => api.tableBills(table.session!.id), [table.session?.id], 4000)
+  const [tab, setTab] = useState<'bill' | 'order'>('bill')
+  const [qr, setQr] = useState<GuestQr | null>(null)
+  const [qrError, setQrError] = useState<string | null>(null)
+  const [nonce, setNonce] = useState(0)
+  const list = bills.data ?? []
+  const active = list.find((b) => !(b.settlement === 'settled' && b.claimed)) ?? list[0]
+  const stateKey = active ? `${active.invoiceId}:${active.settlement}:${active.claimed}:${nonce}` : ''
+  const unbilled = orders.filter((o) => !o.invoiceId && o.status !== 'cancelled' && o.status !== 'submitted')
+
+  useEffect(() => {
+    if (!active) { setQr(null); return }
+    let alive = true
+    setQrError(null)
+    api.guestQr(active.invoiceId).then((r) => alive && setQr(r)).catch((e) => alive && setQrError(errorText(e)))
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey])
+
+  const step = !active ? 0 : active.settlement !== 'settled' ? 1 : !active.claimed ? 2 : 3
+  const orderUrl = table.code ? `${location.origin}${location.pathname}#/t/${table.code}` : null
+
+  return (
+    <div className="stack">
+      <div className="row between nw">
+        <button className="btn-ghost btn-sm" onClick={onBack}>← Back to table</button>
+        {orderUrl && (
+          <div className="seg" role="tablist" aria-label="Which QR">
+            <button role="tab" aria-selected={tab === 'bill'} className={tab === 'bill' ? 'on' : ''} onClick={() => setTab('bill')}>Bill and club</button>
+            <button role="tab" aria-selected={tab === 'order'} className={tab === 'order' ? 'on' : ''} onClick={() => setTab('order')}>Order from phone</button>
+          </div>
+        )}
+      </div>
+
+      {tab === 'order' && orderUrl ? (
+        <div className="guest-qr">
+          <div className="guest-qr-frame"><QR value={orderUrl} size={600} label={`Order QR for table ${table.label}`} /></div>
+          <h3>Order from your phone</h3>
+          <p className="muted">Scan to see the menu and send your order. Your waiter confirms it before it goes to the kitchen.</p>
+        </div>
+      ) : (
+        <div className="guest-qr">
+          <div className="guest-steps" aria-label="Progress">
+            <div className={step === 1 ? 'on' : step > 1 ? 'done' : ''}>{step > 1 ? '✓ ' : '1 · '}Pay the bill</div>
+            <div className={step === 2 ? 'on' : step > 2 ? 'done' : ''}>{step > 2 ? '✓ ' : '2 · '}Join the club</div>
+            <div className={step === 3 ? 'on done' : ''}>{step === 3 ? '✓ ' : '3 · '}Card ready</div>
+          </div>
+
+          {bills.loading && !bills.data && <p className="muted">Loading bill…</p>}
+          {bills.error && <div className="alert bad small">{bills.error}</div>}
+
+          {!active && bills.data && (
+            <div className="stack" style={{ alignItems: 'center' }}>
+              <h3>No bill yet for table {table.label}</h3>
+              {unbilled.length === 0 && <p className="muted">Add items first. Orders still waiting for acceptance can't be billed.</p>}
+              {unbilled.length > 0 && (can(staff?.role, 'invoice.finalize')
+                ? <button className="btn-gold btn-lg" disabled={busy} onClick={() => run(async () => { for (const o of unbilled) await api.finalizeInvoice({ orderId: o.id, requestId: requestId() }) }, 'Bill ready — show the code to the guest').then(() => bills.reload())}>Make the bill ({unbilled.length === 1 ? 'token ' + unbilled[0].token : unbilled.length + ' orders'})</button>
+                : <p className="muted">Ask the cashier to make the bill. The code appears here as soon as it's ready.</p>)}
+            </div>
+          )}
+
+          {active && qrError && <div className="alert bad small">{qrError}</div>}
+
+          {active && qr && qr.invoice.invoiceId === active.invoiceId && qr.kind !== 'done' && qr.url && (
+            <>
+              <div className="guest-qr-frame"><QR value={qr.url} size={600} label={qr.kind === 'pay' ? 'Scan to see the bill and pay' : 'Scan to join the club'} /></div>
+              {qr.kind === 'pay' ? (
+                <>
+                  <h3>Scan to see your bill and pay</h3>
+                  <p className="muted">Table {table.label} · bill {active.number} · <b><Money p={active.totalPaise - active.paidPaise} /></b> to pay</p>
+                  <p className="tiny muted">Paying by cash or card instead? Once it's recorded, this code turns into the club card code by itself.</p>
+                </>
+              ) : (
+                <>
+                  <h3>Paid ✓ Scan to get your club card</h3>
+                  <p className="muted">Name and number only, no OTP. Today's visit is stamped straight away.</p>
+                  <p className="tiny muted">Single use · works for 3 days.</p>
+                </>
+              )}
+              <div className="row" style={{ justifyContent: 'center' }}>
+                <button className="btn-ghost btn-sm" onClick={() => setNonce((n) => n + 1)}>Show a new code</button>
+                {demo && <a className="btn btn-sm" href={qr.url} target="_blank" rel="noopener">Demo: open the guest's screen in a new tab ↗</a>}
+              </div>
+            </>
+          )}
+
+          {active && active.settlement === 'settled' && active.claimed && (
+            <div className="stack" style={{ alignItems: 'center' }}>
+              <div className="guest-done" aria-hidden="true">★</div>
+              <h3>{active.memberName ? `${active.memberName} is in the club` : 'Stamp collected'}</h3>
+              <p className="muted">Bill {active.number} is paid and stamped. You can close the table when the guests leave.</p>
+            </div>
+          )}
+
+          {list.length > 1 && <p className="tiny muted">{list.length} bills on this table · showing token {active?.token}</p>}
+        </div>
+      )}
+    </div>
   )
 }
 

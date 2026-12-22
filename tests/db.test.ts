@@ -126,7 +126,7 @@ describe('Supabase backend (migrations + RPCs on Postgres)', () => {
   })
 
   it('billing: exact paise, single invoice, immutability', async () => {
-    await fails(call(`select public.api_finalize_invoice($1, null, null, $2) r`, [order.id, rid()], waiter), 'FORBIDDEN')
+    await fails(call(`select public.api_finalize_invoice($1, null, null, $2) r`, [order.id, rid()], kitchen), 'FORBIDDEN')
     inv = await call(`select public.api_finalize_invoice($1, null, null, $2) r`, [order.id, rid()], cashier)
     // 2×24900 + 22900 + 7900 = 80600; tax 5% per line: 2490+1145+395 = 4030 → 84630 → rounded 84600
     expect(inv.subtotalPaise).toBe(80600)
@@ -182,7 +182,7 @@ describe('Supabase backend (migrations + RPCs on Postgres)', () => {
 
   it('member checkout: discount, same-day stamp limit; refund reverses stamp', async () => {
     const code = (globalThis as any).memberCode
-    const t2 = (await call<any[]>(`select public.api_floor() r`, [], waiter)).find((t) => t.label === 'T2')
+    const t2 = (await call<any[]>(`select public.api_floor() r`, [], waiter)).find((t) => t.state === 'available' && t.label !== 'T1')
     const ft = await call<any>(`select public.api_open_table($1, $2) r`, [t2.id, rid()], waiter)
     const o = await call<any>(`select public.api_submit_staff_order($1, 'dine_in', '[{"itemId":"d0000000-0000-4000-8000-000000000002","qty":1}]'::jsonb, $2, null, $3) r`, [ft.session.id, menu.version, rid()], waiter)
     const i2 = await call<any>(`select public.api_finalize_invoice($1, $2, null, $3) r`, [o.id, code, rid()], cashier)
@@ -326,6 +326,47 @@ describe('Scale + privacy features (migration 008)', () => {
     await db.exec(`select app.retention()`)
     const after = (await db.query<any>(`select (select count(*) from public.invoices) + (select count(*) from public.payments) + (select count(*) from public.audit_logs) n`)).rows[0].n
     expect(after).toBe(before)
+  })
+})
+
+describe('Waiter table QR: pay at the table, then join the club (migration 009)', () => {
+  it('pay key, guest payment, club link and single use', async () => {
+    const guest4: Who = { sub: '00000000-0000-4000-8000-0000000000c4', anon: true }, guest5: Who = { sub: '00000000-0000-4000-8000-0000000000c5', anon: true }
+    const menu = await call<any>(`select public.api_public_menu() r`)
+    const t2 = (await call<any[]>(`select public.api_floor() r`, [], waiter)).find((t) => t.state === 'available' && t.label !== 'T1')
+    const opened = await call<any>(`select public.api_open_table($1, $2) r`, [t2.id, rid()], waiter)
+    const o = await call<any>(`select public.api_submit_staff_order($1, 'dine_in', '[{"itemId":"d0000000-0000-4000-8000-000000000001","qty":1}]'::jsonb, $2, null, $3) r`, [opened.session.id, menu.version, rid()], waiter)
+    const inv = await call<any>(`select public.api_finalize_invoice($1, null, null, $2) r`, [o.id, rid()], waiter) // waiters bring the bill
+    const bills = await call<any[]>(`select public.api_table_bills($1) r`, [opened.session.id], waiter)
+    expect(bills).toHaveLength(1)
+    expect(bills[0]).not.toHaveProperty('lines')
+    await fails(call(`select public.api_guest_qr($1) r`, [inv.id], kitchen), 'FORBIDDEN')
+    const q1 = await call<any>(`select public.api_guest_qr($1) r`, [inv.id], waiter)
+    expect(q1.kind).toBe('pay')
+    const key1 = q1.url.split('k=')[1]
+    const q2 = await call<any>(`select public.api_guest_qr($1) r`, [inv.id], waiter)
+    const key = q2.url.split('k=')[1]
+    await fails(call(`select public.api_open_table_bill($1, $2) r`, [inv.id, key1], guest4), 'NOT_FOUND') // showing again replaces the old key
+    await fails(call(`select public.api_open_table_bill($1, 'WRONG') r`, [inv.id], guest4), 'NOT_FOUND')
+    await fails(call(`select public.api_open_table_bill($1, $2) r`, [inv.id, key], cashier), 'FORBIDDEN')
+    await fails(call(`select public.api_get_invoice($1) r`, [inv.id], guest4), 'NOT_FOUND') // no key yet, no access
+    const bill = await call<any>(`select public.api_open_table_bill($1, $2) r`, [inv.id, key], guest4)
+    expect(bill.totalPaise).toBe(inv.totalPaise)
+    expect(bill.claimUrl).toBeNull()
+    await fails(call(`select public.api_bill_claim_link($1) r`, [inv.id], guest4), 'INVALID_STATE') // not paid yet
+    const intent = await call<any>(`select public.api_create_gateway_intent($1, $2) r`, [inv.id, rid()], guest4)
+    await call(`select public.svc_attach_provider_ref($1, 'razorpay', 'order_TABLE1') r`, [intent.paymentId], { role: 'service_role' })
+    expect(await call(`select public.svc_gateway_event('razorpay','evtT1','order_TABLE1',$1,'INR',true,'h') r`, [intent.amountPaise], { role: 'service_role' })).toBe('verified')
+    const q3 = await call<any>(`select public.api_guest_qr($1) r`, [inv.id], waiter)
+    expect(q3.kind).toBe('club')
+    expect(q3.invoice.settlement).toBe('settled')
+    await fails(call(`select public.api_bill_claim_link($1) r`, [inv.id], guest5), 'NOT_FOUND') // only the phone that paid
+    const link = await call<string>(`select public.api_bill_claim_link($1) r`, [inv.id], guest4)
+    const c = await call<any>(`select public.api_claim_paid_bill($1, 'Meera', '9812345678', false, $2) r`, [link.split('t=')[1], rid()], guest4)
+    expect(c.member.name).toBe('Meera')
+    await fails(call(`select public.api_claim_paid_bill($1, 'Meera', '9812345678', false, $2) r`, [q3.url.split('t=')[1], rid()], guest5), 'NOT_FOUND') // rotated
+    expect(await call(`select public.api_bill_claim_link($1) r`, [inv.id], guest4)).toBeNull()
+    expect((await call<any>(`select public.api_guest_qr($1) r`, [inv.id], waiter)).kind).toBe('done')
   })
 })
 

@@ -1,6 +1,6 @@
 import type {
   AdminMenuItem, AuditEntry, CashSession, ClaimResult, CustomerHome, FloorTable, Invoice, Kot, Menu, NewOrderLine,
-  Order, OrderSource, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule, Role, StaffProfile, Table, Member,
+  GuestQr, Order, OrderSource, TableBill, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule, Role, StaffProfile, Table, Member,
 } from './types'
 import type { KotStatus, OrderStatus } from '../domain/states'
 
@@ -33,6 +33,10 @@ export interface Api {
   submitPublicOrder(args: { source: OrderSource; tableCode?: string; items: NewOrderLine[]; menuVersion: number; customerName: string; requestId: string }): Promise<Order>
   getPublicOrder(orderId: string): Promise<Order | null>
   claimPaidBill(args: { token: string; name: string; phone: string; marketingConsent: boolean; requestId: string }): Promise<ClaimResult>
+  /** Guest opens the bill the waiter showed (key from the QR). Returns the bill and lets this phone pay it. */
+  openTableBill(invoiceId: string, key: string): Promise<Invoice>
+  /** After paying on this phone: a fresh single-use "join the club" link for the bill, or null if already claimed. */
+  billClaimLink(invoiceId: string): Promise<string | null>
   customerHome(): Promise<CustomerHome | null>
   recoverMember(code: string): Promise<CustomerHome>
   markInboxRead(id: string): Promise<void>
@@ -49,6 +53,9 @@ export interface Api {
   listOrders(filter?: { statuses?: OrderStatus[]; sources?: OrderSource[]; date?: string }): Promise<Order[]>
   acceptOrder(orderId: string, expectedVersion: number): Promise<Order>
   setOrderStatus(orderId: string, target: OrderStatus, expectedVersion: number, reason?: string): Promise<Order>
+  /** Waiter: bills for a table session, and the QR to show the guest (pay link while unpaid, club link once paid). */
+  tableBills(sessionId: string): Promise<TableBill[]>
+  guestQr(invoiceId: string): Promise<GuestQr>
   cancelOrderItem(orderId: string, orderItemId: string, reason: string): Promise<Order>
 
   // kitchen

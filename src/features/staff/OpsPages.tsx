@@ -50,7 +50,7 @@ export function KitchenPage() {
   return (
     <>
       <Banners />
-      <TopBar title="Kitchen display" wide right={<span className="small muted">{kots.length} open ticket(s)</span>} />
+      <TopBar title="Kitchen display" wide right={<span className="small muted">{kots.length} open {kots.length === 1 ? 'ticket' : 'tickets'}</span>} />
       <main className="page wide stack">
         <Tabs value={station} onChange={setStation} items={STATIONS.map((s) => ({ id: s, label: s === 'all' ? 'All stations' : s[0].toUpperCase() + s.slice(1) }))} />
         <LiveState live={live} isEmpty={() => kots.length === 0} empty={<Empty title="All caught up 👨‍🍳">New tickets appear here automatically.</Empty>}>
@@ -68,7 +68,7 @@ export function KitchenPage() {
                     <div className="kot-timer" role="img" aria-label={`${age} minutes of ${LATE_MIN}`}>
                       <i style={{ width: `${Math.min(100, (age / LATE_MIN) * 100)}%`, background: age >= LATE_MIN ? 'var(--bad)' : age >= LATE_MIN * 0.6 ? 'var(--warn)' : 'var(--ok)' }} />
                     </div>
-                    <span className="small" style={{ color: age >= LATE_MIN ? 'var(--bad)' : 'var(--muted)', fontWeight: age >= LATE_MIN ? 700 : 400 }}>{age >= LATE_MIN ? `Late · ${age} min` : `${age} of ${LATE_MIN} min`}</span>
+                    <span className="small" style={{ color: age >= LATE_MIN ? 'var(--bad)' : 'var(--muted)', fontWeight: age >= LATE_MIN ? 700 : 400 }}>{age >= LATE_MIN ? `Late · ${age >= 60 ? `${Math.floor(age / 60)} h ${age % 60} min` : `${age} min`}` : `${age} of ${LATE_MIN} min`}</span>
                     <div className="items">
                       {k.items.map((i, idx) => <div key={idx} className={i.cancelled ? 'cx' : ''}>{i.qty} × {i.name}{i.note && !i.cancelled ? <div className="small gold">↳ {i.note}</div> : null}{i.cancelled ? ' (CANCEL)' : ''}</div>)}
                     </div>

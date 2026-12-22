@@ -9,6 +9,7 @@ import { LinksPage } from './features/customer/LinksPage'
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, key: K) => lazy(() => load().then((m) => ({ default: m[key] })))
 const MembershipPage = named(() => import('./features/loyalty/MembershipPages'), 'MembershipPage')
 const ClaimPage = named(() => import('./features/loyalty/MembershipPages'), 'ClaimPage')
+const BillPage = named(() => import('./features/customer/BillPage'), 'BillPage')
 const LoginPage = named(() => import('./features/staff/LoginPage'), 'LoginPage')
 const WaiterPage = named(() => import('./features/staff/FloorPages'), 'WaiterPage')
 const KioskPage = named(() => import('./features/staff/OpsPages'), 'KioskPage')
@@ -60,6 +61,7 @@ export default function App() {
               <Route path="/menu" element={<MenuPage />} />
               <Route path="/t/:code" element={<MenuPage />} />
               <Route path="/order/:id" element={<OrderStatusPage />} />
+              <Route path="/bill/:id" element={<BillPage />} />
               <Route path="/membership" element={<MembershipPage />} />
               <Route path="/membership/claim" element={<ClaimPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

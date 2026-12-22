@@ -54,7 +54,10 @@ code, and adds each employee in **Owner → Staff and roles**.
 1. **Pickup:** opens the menu → adds dishes → enters a first name → pays online → sees the token number and live
    progress (submitted → accepted → preparing → ready). The kitchen starts only after the payment is confirmed.
 2. **At the table:** scans the table QR → browses → sends the order. The waiter confirms it before it reaches the
-   kitchen. The customer pays the cashier after the meal.
+   kitchen. After the meal the waiter taps **Show QR to guest**. The guest scans it, sees the bill on their phone and
+   pays online (in Demo mode a demo gateway with UPI, card and netbanking opens; no real money moves). The waiter's
+   QR then switches by itself to **join the club**. The guest scans it again (or taps "Join the club" on their own
+   phone after paying), enters name and number, and gets the membership card with today's stamp.
 3. **Joining the club:** scans the QR printed on the paid receipt → enters name and mobile (no OTP) → gets a card,
    a stamp and a recovery code to keep. They show the card QR at checkout for 5% off; after four visits in a
    month, a free Chicken Dum Biryani voucher arrives at month-end.
@@ -64,7 +67,9 @@ code, and adds each employee in **Owner → Staff and roles**.
 
 - **Waiter (phone):** sees their tables coloured by state (available, occupied, preparing, ready, billing,
   cleaning) → opens a table → adds dishes (each send creates a kitchen ticket) → marks food served → sends the guest
-  to the cashier → closes the table → marks it cleaned. Customer QR orders wait for the waiter to accept them.
+  to the cashier, or taps **Show QR to guest** (makes the bill if needed; one QR that moves from "pay the bill" to
+  "join the club" to "card ready") → closes the table → marks it cleaned. In Demo mode, "open the guest's screen in a
+  new tab" lets you play both sides on one laptop. Customer QR orders wait for the waiter to accept them.
 - **Kitchen (display):** tickets by station with timers. Tickets older than 15 minutes turn red. Tap Start →
   Ready. Added items arrive as a new revision; cancelled items show struck through.
 - **Order executive (tablet):** takeaway and online orders by stage (incoming, in kitchen, ready, done); creates

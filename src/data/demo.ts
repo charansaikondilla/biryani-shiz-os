@@ -8,7 +8,7 @@ import type { Api } from './api'
 import type {
   AdminMenuItem, AuditEntry, CashSession, Category, ClaimResult, CustomerHome, FloorTable, InboxMessage, Invoice, Kot, KotItem,
   Member, Menu, NewOrderLine, Order, OrderItem, OrderSource, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule,
-  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher,
+  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher, TableBill, GuestQr,
 } from './types'
 import { BRANCH_ID, DEMO_PINS, SEED_CATEGORIES, SEED_ITEMS, SEED_STAFF, SEED_TABLES } from './seed'
 import { DomainError, assertTransition, canKot, canOrder, type KotStatus, type OrderStatus } from '../domain/states'
@@ -23,7 +23,7 @@ const CUSTOMER_KEY = 'bsos-demo-customer'
 const STAFF_KEY = 'bsos-demo-staff'
 
 interface DbMember { id: string; name: string; phone: string | null; deletedAt?: string | null; memberCode: string; createdAt: string; marketingConsent: boolean; recoveryHash: string; deviceSecretHash: string }
-interface DbInvoice extends Omit<Invoice, 'claimUrl' | 'memberName' | 'claimed' | 'paidPaise' | 'refundedPaise' | 'settlement'> { claimTokenHash: string | null; claimExpiresAt: string | null; claimUsedAt: string | null; settlement: Invoice['settlement'] }
+interface DbInvoice extends Omit<Invoice, 'claimUrl' | 'memberName' | 'claimed' | 'paidPaise' | 'refundedPaise' | 'settlement'> { claimTokenHash: string | null; claimExpiresAt: string | null; claimUsedAt: string | null; settlement: Invoice['settlement']; billKeyHash?: string | null; billKeyExpiresAt?: string | null }
 interface DbInbox extends InboxMessage { memberId: string }
 
 interface DB {
@@ -545,7 +545,7 @@ export class DemoApi implements Api {
     const m = this.db.members.find((x) => x.id === inv.memberId)
     const raw = this.claimTokens.get(inv.id)
     const base = typeof location !== 'undefined' ? location.href.split('#')[0] : ''
-    const { claimTokenHash: _h, claimExpiresAt: _e, claimUsedAt, ...rest } = inv
+    const { claimTokenHash: _h, claimExpiresAt: _e, claimUsedAt, billKeyHash: _k, billKeyExpiresAt: _ke, ...rest } = inv
     return clone({
       ...rest, paidPaise: this.paidFor(inv.id), refundedPaise: this.refundedFor(inv.id), memberName: m?.name ?? null,
       claimUrl: raw && !claimUsedAt ? `${base}#/membership/claim?t=${raw}` : null, claimed: !!claimUsedAt || !!inv.memberId,
@@ -822,6 +822,62 @@ export class DemoApi implements Api {
     this.save()
     return { member: this.memberView(member), recoveryCode, alreadyMember: !recoveryCode, stampAwarded: st.awarded, stampReason: st.reason }
   }
+  // ---------- table QR shown by the waiter: pay at the table, then join the club ----------
+  private tableBillView(inv: DbInvoice): TableBill {
+    const m = this.db.members.find((x) => x.id === inv.memberId)
+    return { invoiceId: inv.id, number: inv.number, token: inv.token, totalPaise: inv.totalPaise, paidPaise: this.paidFor(inv.id), settlement: inv.settlement, claimed: !!inv.claimUsedAt || !!inv.memberId, memberName: m?.name ?? null }
+  }
+  private async rotateClaim(inv: DbInvoice): Promise<string> {
+    const raw = randomCode(24)
+    inv.claimTokenHash = await sha256Hex(raw)
+    inv.claimExpiresAt = addDays(now(), 3)
+    this.claimTokens.set(inv.id, raw)
+    return raw
+  }
+  private siteBase() { return typeof location === 'undefined' ? '' : location.origin ? location.origin + location.pathname : location.href.split('#')[0] }
+  async tableBills(sessionId: string) {
+    this.require('order.serve')
+    const orderIds = new Set(this.db.orders.filter((o) => o.sessionId === sessionId).map((o) => o.id))
+    return this.db.invoices.filter((i) => orderIds.has(i.orderId) && i.status !== 'voided')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((i) => this.tableBillView(i))
+  }
+  async guestQr(invoiceId: string): Promise<GuestQr> {
+    const a = this.require('order.serve')
+    const inv = this.db.invoices.find((i) => i.id === invoiceId)
+    if (!inv || inv.status === 'voided') throw new DomainError('NOT_FOUND', 'Bill not found')
+    let result: GuestQr
+    if (inv.settlement !== 'settled') {
+      // A fresh pay key each time the waiter shows the QR; the previous one stops working. Valid 6 hours.
+      const raw = randomCode(20)
+      inv.billKeyHash = await sha256Hex(raw)
+      inv.billKeyExpiresAt = new Date(Date.now() + 6 * 3600_000).toISOString()
+      result = { kind: 'pay', url: `${this.siteBase()}#/bill/${inv.id}?k=${raw}`, invoice: this.tableBillView(inv) }
+    } else if (!inv.memberId && !inv.claimUsedAt) {
+      const raw = await this.rotateClaim(inv)
+      result = { kind: 'club', url: `${this.siteBase()}#/membership/claim?t=${raw}`, invoice: this.tableBillView(inv) }
+    } else {
+      result = { kind: 'done', url: null, invoice: this.tableBillView(inv) }
+    }
+    this.audit(a.name, 'guest.qr', `${inv.number} ${result.kind}`)
+    this.save()
+    return result
+  }
+  async openTableBill(invoiceId: string, key: string) {
+    const inv = this.db.invoices.find((i) => i.id === invoiceId)
+    const ok = inv && inv.billKeyHash && inv.billKeyExpiresAt && inv.billKeyExpiresAt > now() && (await sha256Hex(String(key ?? '').trim())) === inv.billKeyHash
+    if (!inv || !ok) throw new DomainError('NOT_FOUND', 'This bill link has expired. Ask your waiter to show the QR again.')
+    return this.invoiceView(inv)
+  }
+  async billClaimLink(invoiceId: string) {
+    const inv = this.db.invoices.find((i) => i.id === invoiceId)
+    if (!inv) throw new DomainError('NOT_FOUND', 'Bill not found')
+    if (inv.settlement !== 'settled') throw new DomainError('INVALID_STATE', 'Pay the bill first')
+    if (inv.memberId || inv.claimUsedAt) return null
+    const raw = this.claimTokens.get(inv.id) ?? (await this.rotateClaim(inv))
+    this.save()
+    return `${this.siteBase()}#/membership/claim?t=${raw}`
+  }
+
   async customerHome(): Promise<CustomerHome | null> {
     const m = await this.currentMember()
     if (!m) return null

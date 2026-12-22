@@ -6,7 +6,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Api } from './api'
 import { DomainError, type ErrorCode } from '../domain/states'
-import type { Invoice, PrintJob, StaffProfile } from './types'
+import type { GuestQr, Invoice, PrintJob, StaffProfile } from './types'
+
+const absUrl = (u: string) => (u.startsWith('#') ? location.href.split('#')[0] + u : u)
 
 // The raw claim token is returned only once (at settlement or receipt reprint); the server stores only its hash.
 // Keep it in memory for this tab so the cashier can print it.
@@ -100,6 +102,14 @@ export function createSupabaseApi(url: string, key: string): Api {
       await ensureCustomerSession()
       return rpc('api_claim_paid_bill', { p_token: a.token, p_name: a.name, p_phone: a.phone, p_marketing: a.marketingConsent, p_request_id: a.requestId })
     },
+    async openTableBill(invoiceId, key) {
+      await ensureCustomerSession()
+      return fixInvoice(await rpc<Invoice>('api_open_table_bill', { p_invoice_id: invoiceId, p_key: key }))
+    },
+    async billClaimLink(invoiceId) {
+      const url = await rpc<string | null>('api_bill_claim_link', { p_invoice_id: invoiceId })
+      return url ? absUrl(url) : null
+    },
     async customerHome() {
       const { data } = await sb.auth.getSession()
       if (!data.session) return null
@@ -119,6 +129,11 @@ export function createSupabaseApi(url: string, key: string): Api {
     listOrders: (f) => rpc('api_list_orders', { p_statuses: f?.statuses ?? null, p_sources: f?.sources ?? null, p_date: f?.date ?? null }),
     acceptOrder: (id, v) => rpc('api_accept_order', { p_order_id: id, p_expected_version: v }),
     setOrderStatus: (id, t, v, reason) => rpc('api_set_order_status', { p_order_id: id, p_target: t, p_expected_version: v, p_reason: reason ?? null }),
+    tableBills: (sessionId) => rpc('api_table_bills', { p_session_id: sessionId }),
+    async guestQr(invoiceId) {
+      const r = await rpc<GuestQr>('api_guest_qr', { p_invoice_id: invoiceId })
+      return { ...r, url: r.url ? absUrl(r.url) : null }
+    },
     cancelOrderItem: (oid, iid, reason) => rpc('api_cancel_order_item', { p_order_id: oid, p_order_item_id: iid, p_reason: reason }),
 
     listKots: (active) => rpc('api_list_kots', { p_active: active }),
