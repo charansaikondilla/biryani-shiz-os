@@ -8,7 +8,7 @@ import { LinksPage } from './features/customer/LinksPage'
 // Code splitting: customers download only the customer screens; staff/admin bundles load on demand.
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, key: K) => lazy(() => load().then((m) => ({ default: m[key] })))
 const MembershipPage = named(() => import('./features/loyalty/MembershipPages'), 'MembershipPage')
-const ClaimPage = named(() => import('./features/loyalty/MembershipPages'), 'ClaimPage')
+const ClaimPage = named(() => import('./features/loyalty/JoinClubPage'), 'ClaimPage')
 const BillPage = named(() => import('./features/customer/BillPage'), 'BillPage')
 const LoginPage = named(() => import('./features/staff/LoginPage'), 'LoginPage')
 const WaiterPage = named(() => import('./features/staff/FloorPages'), 'WaiterPage')

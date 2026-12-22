@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, requestId } from '../../data'
-import type { ClaimResult, CustomerHome } from '../../data/types'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../../data'
+import type { CustomerHome } from '../../data/types'
 import { Banners, TopBar } from '../../app/shell'
-import { ConfirmButton, ErrorBox, LiveState, Money, QR, Status, Tabs, errorText, fmtDateTime, useAction, useLive } from '../../components/ui'
+import { ConfirmButton, LiveState, Money, QR, Status, Tabs, fmtDateTime, useAction, useLive } from '../../components/ui'
 import { pushSupported, requestPush } from '../notifications/push'
 
 export function MembershipPage() {
@@ -139,81 +139,6 @@ function PushOptIn() {
       <p className="small">Get a ping when your stamp lands or your free biryani is ready.</p>
       <button onClick={async () => setState(await requestPush())}>Turn on push notifications</button>
     </div>
-  )
-}
-
-export function ClaimPage() {
-  const [sp, setSp] = useSearchParams()
-  const [token] = useState(() => sp.get('t') ?? '')
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [consent, setConsent] = useState(false)
-  const [terms, setTerms] = useState(false)
-  const [result, setResult] = useState<ClaimResult | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [existing, setExisting] = useState<CustomerHome | null | undefined>(undefined)
-  const nav = useNavigate()
-
-  // Strip the token from the visible URL after reading it (no referrer/analytics leakage).
-  useEffect(() => { if (sp.get('t')) setSp({}, { replace: true }) }, [sp, setSp])
-  useEffect(() => { api.customerHome().then(setExisting).catch(() => setExisting(null)) }, [])
-
-  const claim = async () => {
-    setBusy(true); setErr(null)
-    try { setResult(await api.claimPaidBill({ token, name, phone, marketingConsent: consent, requestId: requestId() })) }
-    catch (e) { setErr(errorText(e)) }
-    finally { setBusy(false) }
-  }
-
-  return (
-    <>
-      <Banners />
-      <TopBar title="Join the club" />
-      <main className="page narrow stack lg">
-        {!token && <ErrorBox text="This link has no bill code. Please scan the QR on your paid receipt." />}
-        {result ? (
-          <div className="stack lg">
-            <div className="member-card stack">
-              <span className="badge gold" style={{ alignSelf: 'flex-start' }}>{result.alreadyMember ? 'Visit added' : 'Welcome to the club'}</span>
-              <h2 className="serif">{result.member.name}</h2>
-              <span className="mono gold">{result.member.memberCode}</span>
-              <span className="small">{result.stampAwarded ? `Stamp added — ${result.member.stampsThisMonth} of ${result.member.visitsRequired} this month ★` : `No stamp for this bill (${(result.stampReason ?? '').replace(/_/g, ' ').toLowerCase()}).`}</span>
-            </div>
-            {result.recoveryCode && (
-              <div className="alert warn stack">
-                <b>Save your recovery code</b>
-                <span className="mono" style={{ fontSize: '1.3rem', letterSpacing: '.05em' }}>{result.recoveryCode}</span>
-                <span className="small">This is the only way to restore your membership on a new phone. We won't show it again. Take a screenshot or write it down.</span>
-                <button className="btn-sm" onClick={() => navigator.clipboard?.writeText(result.recoveryCode!).catch(() => {})}>Copy code</button>
-              </div>
-            )}
-            <button className="btn-gold btn-lg" onClick={() => nav('/membership')}>Open my membership card</button>
-          </div>
-        ) : token && (
-          <div className="card stack">
-            <h2 className="serif">Claim this bill</h2>
-            {existing ? (
-              <>
-                <p>Signed in as <b>{existing.member.name}</b> ({existing.member.memberCode}). Add this bill to your card?</p>
-                {err && <ErrorBox text={err} />}
-                <button className="btn-gold btn-lg" disabled={busy} onClick={claim}>Add stamp to my card</button>
-              </>
-            ) : (
-              <>
-                <p className="small muted">No OTP needed. Your phone number is used only to contact you, not to log in.</p>
-                <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name" /></label>
-                <label className="field">Mobile number<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="98765 43210" /></label>
-                <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /> <span>I accept the <Link to="/privacy" target="_blank">membership terms &amp; privacy notice</Link>.</span></label>
-                <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>Send me offers &amp; return reminders (optional).</span></label>
-                {err && <ErrorBox text={err} />}
-                <button className="btn-gold btn-lg" disabled={busy || !terms || name.trim().length < 2 || phone.replace(/\D/g, '').length < 10} onClick={claim}>Join &amp; collect stamp</button>
-              </>
-            )}
-          </div>
-        )}
-      </main>
-    </>
   )
 }
 

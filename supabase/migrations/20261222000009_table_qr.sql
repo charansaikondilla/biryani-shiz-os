@@ -100,7 +100,27 @@ begin
   return app.base_url(inv.branch_id) || '#/membership/claim?t=' || app.rotate_claim(inv.id);
 end $$;
 
+-- Guest (anonymous session): see the paid bill behind a club code before joining. No personal data is returned.
+create function public.api_claim_preview(p_token text) returns jsonb language plpgsql security definer set search_path = public, app, pg_temp as $$
+declare ct public.claim_tokens; inv public.invoices; o public.orders; rule public.reward_rules; st text;
+begin
+  if auth.uid() is null then perform app.err('UNAUTHORIZED', 'Session required'); end if;
+  perform app.rate_limit('claim_preview:' || auth.uid(), 30, interval '10 minutes');
+  select * into ct from public.claim_tokens where token_hash = app.sha256_hex(coalesce(trim(p_token), ''));
+  if not found then perform app.err('NOT_FOUND', 'This club code is not valid. Ask your waiter to show it again.'); end if;
+  select * into inv from public.invoices where id = ct.invoice_id;
+  select * into o from public.orders where id = inv.order_id;
+  rule := app.rule_at(now());
+  st := case when ct.used_at is not null or inv.member_id is not null then 'claimed' when inv.settlement <> 'settled' then 'unpaid' when ct.expires_at < now() then 'expired' else 'ready' end;
+  return jsonb_build_object('status', st, 'number', inv.number, 'token', o.token,
+    'tableLabel', (select t.label from public.restaurant_tables t where t.id = o.table_id), 'settledAt', inv.settled_at,
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('name', ii.name, 'qty', ii.qty, 'amountPaise', ii.qty * ii.unit_price_paise) order by ii.seq) from public.invoice_items ii where ii.invoice_id = inv.id), '[]'),
+    'subtotalPaise', inv.subtotal_paise, 'discountPaise', inv.discount_paise, 'taxPaise', inv.tax_paise, 'roundOffPaise', inv.round_off_paise, 'totalPaise', inv.total_paise,
+    'eligibleForStamp', inv.total_paise - app.refunded_for(inv.id) >= rule.min_bill_paise,
+    'offer', jsonb_build_object('visitsRequired', rule.visits_required, 'rewardItemName', rule.reward_item_name, 'memberDiscountBp', rule.member_discount_bp, 'minBillPaise', rule.min_bill_paise));
+end $$;
+
 -- Grants: deny by default, then allow signed-in callers (each function checks role/ownership itself).
 revoke execute on function app.table_bill_json(uuid), app.rotate_claim(uuid), app.base_url(uuid) from public, anon, authenticated;
-revoke execute on function public.api_table_bills(uuid), public.api_guest_qr(uuid), public.api_open_table_bill(uuid, text), public.api_bill_claim_link(uuid) from public, anon;
-grant execute on function public.api_table_bills(uuid), public.api_guest_qr(uuid), public.api_open_table_bill(uuid, text), public.api_bill_claim_link(uuid) to authenticated;
+revoke execute on function public.api_table_bills(uuid), public.api_guest_qr(uuid), public.api_open_table_bill(uuid, text), public.api_bill_claim_link(uuid), public.api_claim_preview(text) from public, anon;
+grant execute on function public.api_table_bills(uuid), public.api_guest_qr(uuid), public.api_open_table_bill(uuid, text), public.api_bill_claim_link(uuid), public.api_claim_preview(text) to authenticated;

@@ -8,7 +8,7 @@ import type { Api } from './api'
 import type {
   AdminMenuItem, AuditEntry, CashSession, Category, ClaimResult, CustomerHome, FloorTable, InboxMessage, Invoice, Kot, KotItem,
   Member, Menu, NewOrderLine, Order, OrderItem, OrderSource, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule,
-  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher, TableBill, GuestQr,
+  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher, TableBill, GuestQr, ClaimPreview,
 } from './types'
 import { BRANCH_ID, DEMO_PINS, SEED_CATEGORIES, SEED_ITEMS, SEED_STAFF, SEED_TABLES } from './seed'
 import { DomainError, assertTransition, canKot, canOrder, type KotStatus, type OrderStatus } from '../domain/states'
@@ -789,6 +789,20 @@ export class DemoApi implements Api {
       if (!m) return null
       return m.deviceSecretHash === (await sha256Hex(secret)) ? m : null
     } catch { return null }
+  }
+  async previewClaim(token: string): Promise<ClaimPreview> {
+    const hash = await sha256Hex(String(token ?? '').trim())
+    const inv = this.db.invoices.find((i) => i.claimTokenHash === hash)
+    if (!inv) throw new DomainError('NOT_FOUND', 'This club code is not valid. Ask your waiter to show it again.')
+    const rule = ruleAt(this.db.rules, now())
+    const status: ClaimPreview['status'] = inv.claimUsedAt || inv.memberId ? 'claimed' : inv.settlement !== 'settled' ? 'unpaid' : inv.claimExpiresAt && inv.claimExpiresAt < now() ? 'expired' : 'ready'
+    return {
+      status, number: inv.number, token: inv.token, tableLabel: inv.tableLabel, settledAt: inv.settledAt,
+      lines: inv.lines.map((l) => ({ name: l.name, qty: l.qty, amountPaise: l.qty * l.unitPricePaise })),
+      subtotalPaise: inv.subtotalPaise, discountPaise: inv.discountPaise, taxPaise: inv.taxPaise, roundOffPaise: inv.roundOffPaise, totalPaise: inv.totalPaise,
+      eligibleForStamp: inv.totalPaise - this.refundedFor(inv.id) >= rule.minBillPaise,
+      offer: { visitsRequired: rule.visitsRequired, rewardItemName: rule.rewardItemName, memberDiscountBp: rule.memberDiscountBp, minBillPaise: rule.minBillPaise },
+    }
   }
   async claimPaidBill(args: { token: string; name: string; phone: string; marketingConsent: boolean; requestId: string }): Promise<ClaimResult> {
     const hash = await sha256Hex(args.token.trim())

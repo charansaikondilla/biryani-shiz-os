@@ -186,3 +186,12 @@ export type { RewardRule }
 export interface TableBill { invoiceId: string; number: string | null; token: number; totalPaise: number; paidPaise: number; settlement: Settlement; claimed: boolean; memberName: string | null; claimExpiresAt: string | null }
 /** What the waiter's "show to guest" QR should be right now. */
 export interface GuestQr { kind: 'pay' | 'club' | 'done'; url: string | null; invoice: TableBill }
+/** What a guest sees on the club page before joining: the paid bill (no personal data) and the current offer. */
+export interface ClaimPreview {
+  status: 'ready' | 'unpaid' | 'claimed' | 'expired'
+  number: string | null; token: number; tableLabel: string | null; settledAt: string | null
+  lines: { name: string; qty: number; amountPaise: number }[]
+  subtotalPaise: number; discountPaise: number; taxPaise: number; roundOffPaise: number; totalPaise: number
+  eligibleForStamp: boolean
+  offer: { visitsRequired: number; rewardItemName: string; memberDiscountBp: number; minBillPaise: number }
+}

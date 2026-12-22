@@ -362,10 +362,18 @@ describe('Waiter table QR: pay at the table, then join the club (migration 009)'
     expect(q3.invoice.settlement).toBe('settled')
     await fails(call(`select public.api_bill_claim_link($1) r`, [inv.id], guest5), 'NOT_FOUND') // only the phone that paid
     const link = await call<string>(`select public.api_bill_claim_link($1) r`, [inv.id], guest4)
+    const pv = await call<any>(`select public.api_claim_preview($1) r`, [link.split('t=')[1]], guest5) // anyone holding the code sees the bill, no personal data
+    expect(pv.status).toBe('ready')
+    expect(pv.totalPaise).toBe(inv.totalPaise)
+    expect(pv.lines[0].name).toBeTruthy()
+    expect(pv.offer.visitsRequired).toBe(4)
+    expect(JSON.stringify(pv)).not.toMatch(/phone|customer/i)
+    await fails(call(`select public.api_claim_preview('NOPE') r`, [], guest5), 'NOT_FOUND')
     const c = await call<any>(`select public.api_claim_paid_bill($1, 'Meera', '9812345678', false, $2) r`, [link.split('t=')[1], rid()], guest4)
     expect(c.member.name).toBe('Meera')
     await fails(call(`select public.api_claim_paid_bill($1, 'Meera', '9812345678', false, $2) r`, [q3.url.split('t=')[1], rid()], guest5), 'NOT_FOUND') // rotated
     expect(await call(`select public.api_bill_claim_link($1) r`, [inv.id], guest4)).toBeNull()
+    expect((await call<any>(`select public.api_claim_preview($1) r`, [link.split('t=')[1]], guest5)).status).toBe('claimed')
     expect((await call<any>(`select public.api_guest_qr($1) r`, [inv.id], waiter)).kind).toBe('done')
   })
 })
