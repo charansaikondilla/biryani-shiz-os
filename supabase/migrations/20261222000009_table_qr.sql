@@ -120,14 +120,6 @@ begin
     'offer', jsonb_build_object('visitsRequired', rule.visits_required, 'rewardItemName', rule.reward_item_name, 'memberDiscountBp', rule.member_discount_bp, 'minBillPaise', rule.min_bill_paise));
 end $$;
 
--- Public: the current club offer, shown before a guest joins.
-create function public.api_club_offer() returns jsonb language sql stable security definer set search_path = public, app, pg_temp as $$
-  select jsonb_build_object('visitsRequired', r.visits_required, 'rewardItemName', r.reward_item_name, 'memberDiscountBp', r.member_discount_bp, 'minBillPaise', r.min_bill_paise)
-  from app.rule_at(now()) r
-$$;
-revoke execute on function public.api_club_offer() from public;
-grant execute on function public.api_club_offer() to anon, authenticated;
-
 -- Grants: deny by default, then allow signed-in callers (each function checks role/ownership itself).
 revoke execute on function app.table_bill_json(uuid), app.rotate_claim(uuid), app.base_url(uuid) from public, anon, authenticated;
 revoke execute on function public.api_table_bills(uuid), public.api_guest_qr(uuid), public.api_open_table_bill(uuid, text), public.api_bill_claim_link(uuid), public.api_claim_preview(text) from public, anon;

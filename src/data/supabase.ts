@@ -6,7 +6,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Api } from './api'
 import { DomainError, type ErrorCode } from '../domain/states'
-import type { GuestQr, Invoice, PrintJob, StaffProfile } from './types'
+import type { GuestQr, Invoice, PrintJob, RewardRule, StaffProfile } from './types'
 
 const absUrl = (u: string) => (u.startsWith('#') ? location.href.split('#')[0] + u : u)
 
@@ -98,7 +98,13 @@ export function createSupabaseApi(url: string, key: string): Api {
       return rpc('api_submit_public_order', { p_source: a.source, p_table_code: a.tableCode ?? null, p_items: a.items, p_menu_version: a.menuVersion, p_customer_name: a.customerName, p_request_id: a.requestId })
     },
     getPublicOrder: (id) => rpc('api_public_order', { p_order_id: id }),
-    clubOffer: () => rpc('api_club_offer', {}),
+    async clubOffer() {
+      // Reuse the public rules list; the current rule is the newest one already in effect.
+      const rules = await rpc<RewardRule[]>('api_reward_rules')
+      const nowIso = new Date().toISOString()
+      const r = rules.filter((x) => !x.effectiveAt || x.effectiveAt <= nowIso).sort((a, b) => b.version - a.version)[0] ?? rules[0]
+      return { visitsRequired: r.visitsRequired, rewardItemName: r.rewardItemName, memberDiscountBp: r.memberDiscountBp, minBillPaise: r.minBillPaise }
+    },
     async previewClaim(token) {
       await ensureCustomerSession()
       return rpc('api_claim_preview', { p_token: token })
