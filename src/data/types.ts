@@ -195,3 +195,4 @@ export interface ClaimPreview {
   eligibleForStamp: boolean
   offer: { visitsRequired: number; rewardItemName: string; memberDiscountBp: number; minBillPaise: number }
 }
+export interface ClubOffer { visitsRequired: number; rewardItemName: string; memberDiscountBp: number; minBillPaise: number }

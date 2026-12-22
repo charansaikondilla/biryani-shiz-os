@@ -1,5 +1,5 @@
 import type {
-  AdminMenuItem, AuditEntry, CashSession, ClaimPreview, ClaimResult, CustomerHome, FloorTable, Invoice, Kot, Menu, NewOrderLine,
+  AdminMenuItem, AuditEntry, CashSession, ClaimPreview, ClaimResult, ClubOffer, CustomerHome, FloorTable, Invoice, Kot, Menu, NewOrderLine,
   GuestQr, Order, OrderSource, TableBill, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule, Role, StaffProfile, Table, Member,
 } from './types'
 import type { KotStatus, OrderStatus } from '../domain/states'
@@ -34,6 +34,8 @@ export interface Api {
   getPublicOrder(orderId: string): Promise<Order | null>
   /** The bill behind a club QR, so the guest can see it before joining. */
   previewClaim(token: string): Promise<ClaimPreview>
+  /** The current club offer (public). */
+  clubOffer(): Promise<ClubOffer>
   claimPaidBill(args: { token: string; name: string; phone: string; marketingConsent: boolean; requestId: string }): Promise<ClaimResult>
   /** Guest opens the bill the waiter showed (key from the QR). Returns the bill and lets this phone pay it. */
   openTableBill(invoiceId: string, key: string): Promise<Invoice>

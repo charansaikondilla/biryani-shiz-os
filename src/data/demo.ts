@@ -8,7 +8,7 @@ import type { Api } from './api'
 import type {
   AdminMenuItem, AuditEntry, CashSession, Category, ClaimResult, CustomerHome, FloorTable, InboxMessage, Invoice, Kot, KotItem,
   Member, Menu, NewOrderLine, Order, OrderItem, OrderSource, Payment, PaymentMethod, PriceVersion, PrintJob, Report, RewardRule,
-  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher, TableBill, GuestQr, ClaimPreview,
+  Role, StaffProfile, Station, Table, TableSession, TableState, Voucher, TableBill, GuestQr, ClaimPreview, ClubOffer,
 } from './types'
 import { BRANCH_ID, DEMO_PINS, SEED_CATEGORIES, SEED_ITEMS, SEED_STAFF, SEED_TABLES } from './seed'
 import { DomainError, assertTransition, canKot, canOrder, type KotStatus, type OrderStatus } from '../domain/states'
@@ -789,6 +789,10 @@ export class DemoApi implements Api {
       if (!m) return null
       return m.deviceSecretHash === (await sha256Hex(secret)) ? m : null
     } catch { return null }
+  }
+  async clubOffer(): Promise<ClubOffer> {
+    const r = ruleAt(this.db.rules, now())
+    return { visitsRequired: r.visitsRequired, rewardItemName: r.rewardItemName, memberDiscountBp: r.memberDiscountBp, minBillPaise: r.minBillPaise }
   }
   async previewClaim(token: string): Promise<ClaimPreview> {
     const hash = await sha256Hex(String(token ?? '').trim())

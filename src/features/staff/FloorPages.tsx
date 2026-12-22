@@ -5,8 +5,8 @@ import { can } from '../../domain/permissions'
 import { Banners, TopBar, useAuth } from '../../app/shell'
 import { LiveState, Modal, Money, QR, Status, errorText, fmtTime, useAction, useLive, useNow } from '../../components/ui'
 import { useMenu } from '../customer/CustomerPages'
-import { TableArt } from '../../components/art'
-import { CartSummary, MenuPicker, cartCount, cartLines, type Cart } from '../menu/MenuPicker'
+import { DishArt, DishTile, TableArt } from '../../components/art'
+import { CartSummary, MenuPicker, cartCount, cartLines, cartTotal, type Cart } from '../menu/MenuPicker'
 import { minutesSince } from '../../domain/time'
 
 export function FloorGrid({ tables, selected, onSelect, mineOnly, staffId }: { tables: FloorTable[]; selected?: string | null; onSelect: (t: FloorTable) => void; mineOnly?: boolean; staffId?: string }) {
@@ -59,7 +59,7 @@ export function TablePanel({ table, onClose }: { table: FloorTable; onClose: () 
   return (
     <Modal title={`Table ${table.label}`} onClose={onClose} wide>
       {showQr ? <GuestQrView table={table} orders={orders.data ?? []} onBack={() => { setShowQr(false); orders.reload() }} /> :
-       ordering ? <OrderPad sessionId={table.session.id} onDone={() => { setOrdering(false); orders.reload() }} /> : (
+       ordering ? <OrderPad sessionId={table.session.id} title={`Table ${table.label} · new round`} onDone={() => { setOrdering(false); orders.reload() }} /> : (
         <div className="stack">
           <div className="row between"><span className="muted small">Opened {fmtTime(table.session.openedAt)} by {table.session.openedBy} · {(() => { const m = minutesSince(table.session.openedAt, now); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min` })()}</span><Status s={table.state} /></div>
           <LiveState live={orders} isEmpty={(d) => d.length === 0} empty={<div className="empty">No orders yet for this table.</div>}>
@@ -234,26 +234,74 @@ export function OrderCard({ o, onChange, compact }: { o: Order; onChange: () => 
   )
 }
 
-export function OrderPad({ sessionId, source = 'dine_in', onDone }: { sessionId?: string; source?: 'dine_in' | 'takeaway'; onDone: () => void }) {
+export function OrderPad({ sessionId, source = 'dine_in', onDone, title }: { sessionId?: string; source?: 'dine_in' | 'takeaway'; onDone: () => void; title?: string }) {
   const menu = useMenu()
   const [cart, setCart] = useState<Cart>({})
   const [name, setName] = useState('')
+  const [review, setReview] = useState(false)
   const { busy, run } = useAction()
+  const n = cartCount(cart)
+  const total = menu.data ? cartTotal(cart, menu.data) : 0
+  const picked = menu.data ? Object.entries(cart).filter(([, v]) => v.qty > 0).map(([id, v]) => ({ it: menu.data!.items.find((i) => i.id === id), qty: v.qty })).filter((x) => x.it) : []
   const send = () => run(async () => {
     try {
       return await api.submitStaffOrder({ sessionId, source, items: cartLines(cart), menuVersion: menu.data!.version, customerName: name || undefined, requestId: requestId() })
     } catch (e) { await menu.reload(); throw e }
-  }, 'Order sent to kitchen').then((r) => { if (r) onDone() })
-  return (
-    <div className="grid pad-grid">
-      <LiveState live={menu}>{(m) => <MenuPicker menu={m} cart={cart} setCart={setCart} compact />}</LiveState>
-      <div className="card stack" style={{ position: 'sticky', top: 0 }}>
-        <h3>New items</h3>
-        {menu.data && <CartSummary menu={menu.data} cart={cart} setCart={setCart} />}
-        {source === 'takeaway' && <label className="field">Customer name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>}
-        <button className="btn-gold btn-lg" disabled={busy || cartCount(cart) === 0} onClick={send}>Send KOT</button>
-        <button className="btn-ghost" onClick={onDone}>Back</button>
+  }, 'Order sent to kitchen').then((r) => { if (r) { setReview(false); onDone() } })
+  const items = (k: number) => `${k} ${k === 1 ? 'item' : 'items'}`
+
+  const panel = (inSheet: boolean) => (
+    <>
+      <div className="pad-cart-head">
+        <div>
+          <b>{title ?? (source === 'takeaway' ? 'Takeaway order' : 'New round')}</b>
+          <div className="small muted">{n ? `${items(n)} · not sent yet` : 'Nothing added yet'}</div>
+        </div>
+        {n > 0 && <button className="btn-ghost btn-sm" onClick={() => { setCart({}); if (inSheet) setReview(false) }}>Clear</button>}
       </div>
+      {n === 0 ? (
+        <div className="pad-empty">
+          <DishArt kind="handi" tint="#c8692c" size={72} />
+          <p className="small muted">Tap <b>Add</b> on a dish. It appears here so you can check it with the guest before it goes to the kitchen.</p>
+        </div>
+      ) : menu.data && <CartSummary menu={menu.data} cart={cart} setCart={setCart} />}
+      {source === 'takeaway' && <label className="field">Customer name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></label>}
+      <button className="btn-gold btn-lg" disabled={busy || n === 0} onClick={send}>{busy ? 'Sending…' : n ? `Send ${items(n)} to kitchen` : 'Send to kitchen'}</button>
+      <button className="btn-ghost" onClick={inSheet ? () => setReview(false) : onDone}>{inSheet ? 'Keep adding' : 'Back'}</button>
+    </>
+  )
+
+  return (
+    <div className="pad">
+      <div className="pad-menu"><LiveState live={menu}>{(m) => <MenuPicker menu={m} cart={cart} setCart={setCart} compact />}</LiveState></div>
+      <aside className="pad-cart" aria-label="Order preview">{panel(false)}</aside>
+
+      <div className={`pad-bar${n ? ' has' : ''}`}>
+        {n === 0 ? (
+          <div className="row between nw" style={{ width: '100%' }}>
+            <button className="btn-ghost btn-sm" onClick={onDone}>← Back</button>
+            <span className="small muted">Add dishes to start the order</span>
+          </div>
+        ) : (
+          <button className="pad-bar-btn" onClick={() => setReview(true)} aria-label={`Review order: ${items(n)}, total`}>
+            <span className="pad-thumbs" aria-hidden="true">
+              {picked.slice(0, 3).map(({ it, qty }) => <span key={it!.id}><DishTile item={it!} size={36} />{qty > 1 && <i>{qty}</i>}</span>)}
+              {picked.length > 3 && <span className="pad-more">+{picked.length - 3}</span>}
+            </span>
+            <span className="pad-bar-text"><b key={n} className="pad-bump">{items(n)}</b><small><Money p={total} /> · tap to preview</small></span>
+            <span className="pad-bar-cta">Preview →</span>
+          </button>
+        )}
+      </div>
+
+      {review && (
+        <div className="pad-sheet-back" onClick={() => setReview(false)}>
+          <div className="pad-sheet" role="dialog" aria-modal="true" aria-label="Order preview" onClick={(e) => e.stopPropagation()}>
+            <span className="pad-handle" aria-hidden="true" />
+            {panel(true)}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -98,6 +98,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       return rpc('api_submit_public_order', { p_source: a.source, p_table_code: a.tableCode ?? null, p_items: a.items, p_menu_version: a.menuVersion, p_customer_name: a.customerName, p_request_id: a.requestId })
     },
     getPublicOrder: (id) => rpc('api_public_order', { p_order_id: id }),
+    clubOffer: () => rpc('api_club_offer', {}),
     async previewClaim(token) {
       await ensureCustomerSession()
       return rpc('api_claim_preview', { p_token: token })

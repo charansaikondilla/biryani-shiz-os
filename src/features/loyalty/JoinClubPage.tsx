@@ -117,7 +117,7 @@ export function ClaimPage() {
   )
 }
 
-function OfferHero({ visits, reward, discountBp }: { visits: number; reward: string; discountBp: number }) {
+export function OfferHero({ visits, reward, discountBp }: { visits: number; reward: string; discountBp: number }) {
   const slots = Math.min(Math.max(visits, 1), 8)
   return (
     <section className="join-hero" aria-label="Club offer">
@@ -175,7 +175,7 @@ function BillCard({ p }: { p: ClaimPreview }) {
   )
 }
 
-function Activated({ result, rewardItemName, onOpen }: { result: ClaimResult; rewardItemName: string; onOpen: () => void }) {
+export function Activated({ result, rewardItemName, onOpen }: { result: ClaimResult; rewardItemName: string; onOpen: () => void }) {
   const m = result.member
   const left = Math.max(0, m.visitsRequired - m.stampsThisMonth)
   const [copied, setCopied] = useState(false)
@@ -206,6 +206,8 @@ function Activated({ result, rewardItemName, onOpen }: { result: ClaimResult; re
         </div>
       </div>
 
+      <FreeBiryaniMeter stamps={m.stampsThisMonth} required={m.visitsRequired} reward={rewardItemName} />
+
       <div className="activate-text">
         <h1>{result.alreadyMember ? 'Stamp added' : 'Card activated'} <span aria-hidden="true">✓</span></h1>
         <p>
@@ -227,6 +229,34 @@ function Activated({ result, rewardItemName, onOpen }: { result: ClaimResult; re
       <button className="join-cta" onClick={onOpen}>Open my card</button>
       <p className="tiny muted center">Show the card QR at your next visit for member prices.</p>
     </div>
+  )
+}
+
+/** The "free biryani" screen: a ring that fills with this month's visits around the reward pot. */
+export function FreeBiryaniMeter({ stamps, required, reward }: { stamps: number; required: number; reward: string }) {
+  const done = Math.min(stamps, required)
+  const left = Math.max(0, required - stamps)
+  const r = 84, c = 2 * Math.PI * r
+  return (
+    <section className={`free-meter${left === 0 ? ' won' : ''}`} aria-label={left === 0 ? `Free ${reward} unlocked` : `${done} of ${required} visits towards a free ${reward}`}>
+      <div className="free-ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r={r} className="free-ring-track" />
+          <circle cx="100" cy="100" r={r} className="free-ring-fill" style={{ strokeDasharray: c, '--to': c * (1 - done / required) } as CSSProperties} transform="rotate(-90 100 100)" />
+          {Array.from({ length: required }, (_, i) => {
+            const a = (i / required) * Math.PI * 2 - Math.PI / 2
+            return <circle key={i} cx={100 + Math.cos(a) * r} cy={100 + Math.sin(a) * r} r="7" className={i < done ? 'free-dot on' : 'free-dot'} />
+          })}
+        </svg>
+        <div className="free-pot"><DishArt kind="handi" tint="#c8692c" size={104} /></div>
+        <span className="free-steam" aria-hidden="true"><i /><i /><i /></span>
+      </div>
+      <div className="free-copy">
+        <span className="free-tag">{left === 0 ? 'Unlocked' : 'Free biryani'}</span>
+        <h2>{left === 0 ? <>Your free {reward} is unlocked!</> : <><b>{left}</b> {left === 1 ? 'visit' : 'visits'} to a free {reward}</>}</h2>
+        <p className="muted small">{left === 0 ? 'It arrives on your card as a voucher at month-end. Show it at the counter.' : `${done} of ${required} visits this month. Every paid bill adds a stamp, one per day.`}</p>
+      </div>
+    </section>
   )
 }
 
